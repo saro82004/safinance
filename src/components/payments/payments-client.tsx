@@ -312,14 +312,6 @@ export function PaymentsClient({
                 <span className="text-slate-500">Mode</span>
                 <span>{receiptPayment.payment_mode}</span>
               </div>
-              <div className="flex justify-between border-t border-slate-100 pt-2">
-                <span className="text-slate-500">Principal Component</span>
-                <span className="tabular-nums">{formatCurrency(receiptPayment.principal_component)}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Interest Component</span>
-                <span className="tabular-nums">{formatCurrency(receiptPayment.interest_component)}</span>
-              </div>
               <div className="flex justify-between border-t border-slate-200 pt-2 text-sm font-bold text-emerald-700">
                 <span>Total Amount Paid</span>
                 <span className="tabular-nums">{formatCurrency(receiptPayment.payment_amount)}</span>

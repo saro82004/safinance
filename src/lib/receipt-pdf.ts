@@ -37,8 +37,6 @@ export function downloadPaymentReceiptPDF(payment: Payment) {
     ['Loan Type', (payment.loans?.loan_type ?? '—').toUpperCase()],
     ['Payment Mode', payment.payment_mode],
     ['Transaction Ref', payment.transaction_reference || '—'],
-    ['Principal Paid', pdfCurrency(payment.principal_component)],
-    ['Interest Paid', pdfCurrency(payment.interest_component)],
     ['Total Paid', pdfCurrency(payment.payment_amount)],
     ['Collected By', payment.collected_by],
     ['Status', payment.status.toUpperCase()],
