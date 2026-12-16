@@ -39,10 +39,6 @@ export default async function DashboardPage() {
   const supabase = await createClient();
   const today = new Date();
   const todayISO = toISODate(today);
-  const weekStartISO = toISODate(startOfWeek(today, { weekStartsOn: 1 }));
-  const weekEndISO = toISODate(endOfWeek(today, { weekStartsOn: 1 }));
-  const monthStartISO = toISODate(startOfMonth(today));
-  const monthEndISO = toISODate(endOfMonth(today));
   const sixMonthsAgoISO = toISODate(startOfMonth(subMonths(today, 5)));
 
   const [
@@ -59,7 +55,7 @@ export default async function DashboardPage() {
       ),
     supabase
       .from('payments')
-      .select('id, payment_code, payment_date, payment_amount, payment_mode, status, customers(full_name), loans(loan_code)')
+      .select('id, payment_code, payment_date, payment_amount, payment_mode, status, customers(full_name), loans(loan_code, loan_type)')
       .eq('status', 'completed')
       .gte('payment_date', sixMonthsAgoISO)
       .order('payment_date', { ascending: false }),
@@ -77,23 +73,20 @@ export default async function DashboardPage() {
   const overdueList = overdueInstallments ?? [];
 
   // Accurate aggregate metrics from DB
+  const weeklyLoans = loans.filter((l) => l.loan_type === 'weekly');
+  const monthlyLoans = loans.filter((l) => l.loan_type === 'monthly');
+
   const totalLoans = loans.length;
   const activeLoans = loans.filter((l) => l.status === 'active' || l.status === 'overdue').length;
   const completedLoans = loans.filter((l) => l.status === 'completed' || l.status === 'closed').length;
   const totalLoanAmount = loans.reduce((s, l) => s + Number(l.principal_amount), 0);
-  const totalCollected = loans.reduce((s, l) => s + Number(l.amount_collected), 0);
+  const weeklyCollection = weeklyLoans.reduce((s, l) => s + Number(l.amount_collected), 0);
+  const monthlyCollection = monthlyLoans.reduce((s, l) => s + Number(l.amount_collected), 0);
+  const totalCollected = weeklyCollection + monthlyCollection;
   const totalOutstanding = loans.reduce((s, l) => s + Number(l.outstanding_amount), 0);
 
   const todaysCollection = payments
     .filter((p) => p.payment_date === todayISO)
-    .reduce((s, p) => s + Number(p.payment_amount), 0);
-
-  const weeklyCollection = payments
-    .filter((p) => p.payment_date >= weekStartISO && p.payment_date <= weekEndISO)
-    .reduce((s, p) => s + Number(p.payment_amount), 0);
-
-  const monthlyCollection = payments
-    .filter((p) => p.payment_date >= monthStartISO && p.payment_date <= monthEndISO)
     .reduce((s, p) => s + Number(p.payment_amount), 0);
 
   // Overdue installments total count
@@ -103,7 +96,12 @@ export default async function DashboardPage() {
     .in('status', ['pending', 'partial', 'overdue'])
     .lt('due_date', todayISO);
 
-  // Build Weekly Chart Data (Last 8 weeks)
+  const getPaymentLoanType = (p: (typeof payments)[number]) => {
+    const loanObj = Array.isArray(p.loans) ? p.loans[0] : p.loans;
+    return (loanObj as { loan_type?: string } | null)?.loan_type;
+  };
+
+  // Build Weekly Chart Data (Last 8 weeks - Weekly Loans)
   const weeklyData: WeeklyChartPoint[] = [];
   for (let i = 7; i >= 0; i--) {
     const wStart = startOfWeek(subWeeks(today, i), { weekStartsOn: 1 });
@@ -111,12 +109,17 @@ export default async function DashboardPage() {
     const wStartStr = toISODate(wStart);
     const wEndStr = toISODate(wEnd);
     const amount = payments
-      .filter((p) => p.payment_date >= wStartStr && p.payment_date <= wEndStr)
+      .filter(
+        (p) =>
+          getPaymentLoanType(p) === 'weekly' &&
+          p.payment_date >= wStartStr &&
+          p.payment_date <= wEndStr
+      )
       .reduce((s, p) => s + Number(p.payment_amount), 0);
     weeklyData.push({ week: format(wStart, 'dd MMM'), amount });
   }
 
-  // Build Monthly Chart Data (Last 6 months)
+  // Build Monthly Chart Data (Last 6 months - Monthly Loans)
   const monthlyData: MonthlyChartPoint[] = [];
   for (let i = 5; i >= 0; i--) {
     const mStart = startOfMonth(subMonths(today, i));
@@ -124,14 +127,15 @@ export default async function DashboardPage() {
     const mStartStr = toISODate(mStart);
     const mEndStr = toISODate(mEnd);
     const amount = payments
-      .filter((p) => p.payment_date >= mStartStr && p.payment_date <= mEndStr)
+      .filter(
+        (p) =>
+          getPaymentLoanType(p) === 'monthly' &&
+          p.payment_date >= mStartStr &&
+          p.payment_date <= mEndStr
+      )
       .reduce((s, p) => s + Number(p.payment_amount), 0);
     monthlyData.push({ month: format(mStart, 'MMM yy'), amount });
   }
-
-  // Loan distribution
-  const weeklyLoans = loans.filter((l) => l.loan_type === 'weekly');
-  const monthlyLoans = loans.filter((l) => l.loan_type === 'monthly');
 
   const distributionData: DistributionPoint[] = [
     {
