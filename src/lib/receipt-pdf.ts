@@ -33,9 +33,6 @@ export function downloadPaymentReceiptPDF(payment: Payment) {
   const unit = isWeekly ? 'Week' : 'Month';
   const unitPlural = isWeekly ? 'Weeks' : 'Months';
   const totalDuration = payment.loans?.duration ?? 0;
-  const instList = payment.loans?.loan_installments ?? [];
-  const paidCount = instList.filter((i) => i.status === 'paid').length;
-  const remainingCount = Math.max(0, totalDuration - paidCount);
   const instNum = payment.loan_installments?.installment_number;
 
   const rows: [string, string][] = [
@@ -47,8 +44,7 @@ export function downloadPaymentReceiptPDF(payment: Payment) {
     ...(totalDuration > 0
       ? ([
           ['Total Loan Term', `${totalDuration} ${unitPlural}`],
-          ...(instNum ? [[`Paid For`, `${unit} ${instNum} of ${totalDuration}`]] : []),
-          [`${unitPlural} Status`, `${paidCount} Paid / ${remainingCount} Remaining`],
+          ...(instNum ? [[`Paid ${unit}`, `${unit} ${instNum}`]] : []),
         ] as [string, string][])
       : []),
     ['Payment Mode', payment.payment_mode],
