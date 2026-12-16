@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { addMonths, addWeeks } from 'date-fns';
+import { addMonths, addWeeks, parseISO } from 'date-fns';
 import { toast } from 'sonner';
 import { createClient } from '@/lib/supabase/client';
 import type { Customer, LoanType } from '@/types/database';
@@ -64,6 +64,16 @@ export function CreateLoanModal({
       setDocumentCharge('0');
       setInterestAmount('0');
     }
+  };
+
+  const handleStartDateChange = (val: string) => {
+    setStartDate(val);
+    if (!val) return;
+    const parsed = parseISO(val);
+    if (Number.isNaN(parsed.getTime())) return;
+    const nextDue =
+      loanType === 'weekly' ? addWeeks(parsed, 1) : addMonths(parsed, 1);
+    setFirstInstallmentDate(toISODate(nextDue));
   };
 
   const calculation = React.useMemo(() => {
@@ -212,7 +222,12 @@ export function CreateLoanModal({
 
           <div>
             <Label>Loan Start Date *</Label>
-            <Input type="date" required value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+            <Input
+              type="date"
+              required
+              value={startDate}
+              onChange={(e) => handleStartDateChange(e.target.value)}
+            />
           </div>
 
           <div>
