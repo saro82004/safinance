@@ -4,9 +4,9 @@ import * as React from 'react';
 import { addMonths, addWeeks } from 'date-fns';
 import { toast } from 'sonner';
 import { createClient } from '@/lib/supabase/client';
-import type { Customer, InterestMethod, LoanType, RateBasis } from '@/types/database';
-import { calculateLoanSchedule } from '@/lib/loan-calculator';
-import { formatCurrency, formatDate, toISODate } from '@/lib/utils';
+import type { Customer, LoanType } from '@/types/database';
+import { calculateManualInterestSchedule } from '@/lib/loan-calculator';
+import { formatCurrency, formatDate, round2, toISODate } from '@/lib/utils';
 import { Modal } from '@/components/ui/modal';
 import { Button } from '@/components/ui/button';
 import { Input, Label, Select, Textarea } from '@/components/ui/input';
@@ -32,12 +32,8 @@ export function CreateLoanModal({
 
   const [customerId, setCustomerId] = React.useState('');
   const [principalAmount, setPrincipalAmount] = React.useState<string>('50000');
-  const [interestRate, setInterestRate] = React.useState<string>('2');
-  const [rateBasis, setRateBasis] = React.useState<RateBasis>(
-    loanType === 'weekly' ? 'per_week' : 'per_month'
-  );
-  const [interestMethod, setInterestMethod] = React.useState<InterestMethod>('flat');
-  const [duration, setDuration] = React.useState<string>(loanType === 'weekly' ? '12' : '12');
+  const [interestAmount, setInterestAmount] = React.useState<string>('5000');
+  const [duration, setDuration] = React.useState<string>('12');
   const [startDate, setStartDate] = React.useState(today);
   const [firstInstallmentDate, setFirstInstallmentDate] = React.useState(defaultFirstDue);
   const [notes, setNotes] = React.useState('');
@@ -47,9 +43,7 @@ export function CreateLoanModal({
     if (open) {
       setCustomerId('');
       setPrincipalAmount('50000');
-      setInterestRate('2');
-      setRateBasis(loanType === 'weekly' ? 'per_week' : 'per_month');
-      setInterestMethod('flat');
+      setInterestAmount('5000');
       setDuration('12');
       setStartDate(today);
       setFirstInstallmentDate(defaultFirstDue);
@@ -58,24 +52,14 @@ export function CreateLoanModal({
   }, [open, loanType, today, defaultFirstDue]);
 
   const calculation = React.useMemo(() => {
-    return calculateLoanSchedule({
+    return calculateManualInterestSchedule({
       loanType,
       principalAmount: parseFloat(principalAmount) || 0,
-      interestRate: parseFloat(interestRate) || 0,
-      rateBasis,
-      interestMethod,
+      totalInterestAmount: parseFloat(interestAmount) || 0,
       duration: parseInt(duration, 10) || 0,
       firstInstallmentDate,
     });
-  }, [
-    loanType,
-    principalAmount,
-    interestRate,
-    rateBasis,
-    interestMethod,
-    duration,
-    firstInstallmentDate,
-  ]);
+  }, [loanType, principalAmount, interestAmount, duration, firstInstallmentDate]);
 
   const activeCustomers = customers.filter((c) => c.status === 'active');
 
@@ -85,10 +69,14 @@ export function CreateLoanModal({
       toast.error('Please select a customer');
       return;
     }
-    if (calculation.schedule.length === 0) {
+    const principal = parseFloat(principalAmount) || 0;
+    const totalInt = parseFloat(interestAmount) || 0;
+    if (principal <= 0 || totalInt < 0 || calculation.schedule.length === 0) {
       toast.error('Invalid loan calculation parameters');
       return;
     }
+
+    const equivalentFlatPercent = principal > 0 ? round2((totalInt / principal) * 100) : 0;
 
     setSubmitting(true);
     const supabase = createClient();
@@ -97,10 +85,10 @@ export function CreateLoanModal({
       const { error } = await supabase.rpc('create_loan_with_schedule', {
         p_customer_id: customerId,
         p_loan_type: loanType,
-        p_principal_amount: parseFloat(principalAmount),
-        p_interest_rate: parseFloat(interestRate),
-        p_rate_basis: rateBasis,
-        p_interest_method: interestMethod,
+        p_principal_amount: principal,
+        p_interest_rate: equivalentFlatPercent,
+        p_rate_basis: 'flat_total',
+        p_interest_method: 'flat',
         p_duration: parseInt(duration, 10),
         p_start_date: startDate,
         p_first_installment_date: firstInstallmentDate,
@@ -138,7 +126,7 @@ export function CreateLoanModal({
       open={open}
       onClose={onClose}
       title={`Create ${loanType === 'weekly' ? 'Weekly' : 'Monthly'} Loan`}
-      description="Review interest calculation and installment schedule before approval."
+      description="Enter loan amount and manual interest amount, then review the installment schedule."
       maxWidthClass="max-w-4xl"
     >
       <form onSubmit={handleSubmit} className="space-y-5">
@@ -168,36 +156,15 @@ export function CreateLoanModal({
           </div>
 
           <div>
-            <Label>Interest Rate (%) *</Label>
+            <Label>Interest Amount (₹) *</Label>
             <Input
               type="number"
               min="0"
               step="0.01"
               required
-              value={interestRate}
-              onChange={(e) => setInterestRate(e.target.value)}
+              value={interestAmount}
+              onChange={(e) => setInterestAmount(e.target.value)}
             />
-          </div>
-
-          <div>
-            <Label>Rate Basis *</Label>
-            <Select value={rateBasis} onChange={(e) => setRateBasis(e.target.value as RateBasis)}>
-              <option value="per_week">Per Week (%)</option>
-              <option value="per_month">Per Month (%)</option>
-              <option value="per_annum">Per Annum (% p.a.)</option>
-              <option value="flat_total">Flat Total (%)</option>
-            </Select>
-          </div>
-
-          <div>
-            <Label>Interest Method *</Label>
-            <Select
-              value={interestMethod}
-              onChange={(e) => setInterestMethod(e.target.value as InterestMethod)}
-            >
-              <option value="flat">Flat Interest</option>
-              <option value="reducing_balance">Reducing Balance (EMI)</option>
-            </Select>
           </div>
 
           <div>
@@ -227,12 +194,12 @@ export function CreateLoanModal({
             />
           </div>
 
-          <div className="sm:col-span-2">
+          <div>
             <Label>Notes</Label>
             <Textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Optional loan terms or collateral notes"
+              placeholder="Optional loan terms or notes"
               className="min-h-[38px]"
             />
           </div>
@@ -261,9 +228,9 @@ export function CreateLoanModal({
             </p>
           </div>
           <div>
-            <p className="text-[11px] font-medium text-slate-500">Method &amp; Rate/Period</p>
-            <p className="mt-0.5 text-xs font-semibold text-slate-800 capitalize">
-              {interestMethod.replace('_', ' ')} ({calculation.periodicRatePercent}%/period)
+            <p className="text-[11px] font-medium text-slate-500">Duration</p>
+            <p className="mt-0.5 text-sm font-semibold text-slate-800">
+              {duration || 0} {loanType === 'weekly' ? 'Weeks' : 'Months'}
             </p>
           </div>
         </div>

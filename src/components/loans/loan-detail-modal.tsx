@@ -65,7 +65,7 @@ export function LoanDetailModal({
       open={open}
       onClose={onClose}
       title={`${loan.loan_code} — Installment Schedule & History`}
-      description={`${loan.customers?.full_name ?? ''} · ${loan.interest_method.replace('_', ' ')} (${loan.interest_rate}% ${loan.rate_basis.replace('_', ' ')})`}
+      description={`${loan.customers?.full_name ?? ''} · Total Interest: ${formatCurrency(loan.total_interest)}`}
       maxWidthClass="max-w-4xl"
     >
       <div className="space-y-5">

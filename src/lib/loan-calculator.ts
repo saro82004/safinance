@@ -65,6 +65,68 @@ function getPeriodicRate(
   }
 }
 
+export function calculateManualInterestSchedule(input: {
+  loanType: LoanType;
+  principalAmount: number;
+  totalInterestAmount: number;
+  duration: number;
+  firstInstallmentDate: string;
+}): LoanCalculationResult {
+  const { loanType, principalAmount, totalInterestAmount, duration, firstInstallmentDate } = input;
+
+  if (principalAmount <= 0 || duration <= 0 || totalInterestAmount < 0) {
+    return {
+      installmentAmount: 0,
+      totalInterest: 0,
+      totalRepaymentAmount: 0,
+      periodicRatePercent: 0,
+      schedule: [],
+    };
+  }
+
+  const startDue = parseISO(firstInstallmentDate);
+  const totalInterest = round2(totalInterestAmount);
+  const totalRepaymentAmount = round2(principalAmount + totalInterest);
+  const basePrincipal = round2(principalAmount / duration);
+  const baseInterest = round2(totalInterest / duration);
+
+  let principalAcc = 0;
+  let interestAcc = 0;
+  const schedule: CalculatedInstallment[] = [];
+
+  for (let i = 1; i <= duration; i++) {
+    const isLast = i === duration;
+    const pDue = isLast ? round2(principalAmount - principalAcc) : basePrincipal;
+    const iDue = isLast ? round2(totalInterest - interestAcc) : baseInterest;
+    const totalDue = round2(pDue + iDue);
+
+    principalAcc = round2(principalAcc + pDue);
+    interestAcc = round2(interestAcc + iDue);
+    const remainingPrincipal = round2(Math.max(0, principalAmount - principalAcc));
+
+    const dueDate =
+      loanType === 'weekly' ? addWeeks(startDue, i - 1) : addMonths(startDue, i - 1);
+
+    schedule.push({
+      installment_number: i,
+      due_date: format(dueDate, 'yyyy-MM-dd'),
+      principal_due: pDue,
+      interest_due: iDue,
+      total_due: totalDue,
+      remaining_principal: remainingPrincipal,
+    });
+  }
+
+  return {
+    installmentAmount: schedule[0]?.total_due ?? 0,
+    totalInterest,
+    totalRepaymentAmount,
+    periodicRatePercent:
+      principalAmount > 0 ? round2((totalInterest / principalAmount) * 100) : 0,
+    schedule,
+  };
+}
+
 export function calculateLoanSchedule(input: LoanCalculationInput): LoanCalculationResult {
   const {
     loanType,
