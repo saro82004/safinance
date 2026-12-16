@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { X, ZoomIn } from 'lucide-react';
 
 const signedUrlCache = new Map<string, string>();
 
@@ -16,6 +17,7 @@ export function CustomerAvatar({
   const [url, setUrl] = React.useState<string | null>(() =>
     photoPath ? signedUrlCache.get(photoPath) ?? null : null
   );
+  const [lightboxOpen, setLightboxOpen] = React.useState(false);
 
   React.useEffect(() => {
     if (!photoPath) {
@@ -48,6 +50,15 @@ export function CustomerAvatar({
     };
   }, [photoPath]);
 
+  React.useEffect(() => {
+    if (!lightboxOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightboxOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [lightboxOpen]);
+
   const sizeClass =
     size === 'sm'
       ? 'h-8 w-8 text-xs'
@@ -57,12 +68,59 @@ export function CustomerAvatar({
 
   if (url) {
     return (
-      /* eslint-disable-next-line @next/next/no-img-element */
-      <img
-        src={url}
-        alt={name}
-        className={`${sizeClass} shrink-0 rounded-full border border-slate-200 object-cover`}
-      />
+      <>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setLightboxOpen(true);
+          }}
+          title={`View ${name}'s photo`}
+          className={`group relative ${sizeClass} shrink-0 overflow-hidden rounded-full border border-slate-200 ring-offset-1 transition hover:ring-2 hover:ring-[#c7a45a] cursor-pointer`}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={url} alt={name} className="h-full w-full object-cover" />
+          <span className="absolute inset-0 grid place-items-center bg-black/35 text-white opacity-0 transition group-hover:opacity-100">
+            <ZoomIn className="h-3.5 w-3.5" />
+          </span>
+        </button>
+
+        {lightboxOpen && (
+          <div
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4 backdrop-blur-[2px]"
+            onClick={() => setLightboxOpen(false)}
+          >
+            <div
+              className="relative max-w-md w-full overflow-hidden rounded-2xl bg-white shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
+                <div>
+                  <p className="sa-eyebrow">CUSTOMER PHOTO</p>
+                  <h3 className="text-sm font-bold text-[#142744]">{name}</h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setLightboxOpen(false)}
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                  aria-label="Close photo preview"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="bg-slate-950 p-3 flex items-center justify-center">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={url}
+                  alt={name}
+                  className="max-h-[70vh] w-auto rounded-lg object-contain"
+                />
+              </div>
+            </div>
+          </div>
+        )}
+      </>
     );
   }
 
