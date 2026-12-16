@@ -5,12 +5,11 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Eye, EyeOff } from 'lucide-react';
 import { toast } from 'sonner';
-import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 
 export default function LoginPage() {
   const router = useRouter();
-  const [email, setEmail] = React.useState('');
+  const [identifier, setIdentifier] = React.useState('');
   const [password, setPassword] = React.useState('');
   const [showPassword, setShowPassword] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
@@ -22,32 +21,20 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      const supabase = createClient();
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier: identifier.trim(), password }),
       });
 
-      if (error || !data.user) {
-        setErrorMsg(error?.message || 'Invalid email or password.');
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data?.error || 'Invalid credentials.');
         setLoading(false);
         return;
       }
 
-      const { data: profile, error: profileError } = await supabase
-        .from('admin_profiles')
-        .select('id, is_active, full_name')
-        .eq('id', data.user.id)
-        .single();
-
-      if (profileError || !profile || !profile.is_active) {
-        await supabase.auth.signOut();
-        setErrorMsg('Access denied. This portal is restricted to authorized administrators.');
-        setLoading(false);
-        return;
-      }
-
-      toast.success(`Welcome back, ${profile.full_name}`);
+      toast.success(`Welcome back, ${data.fullName || 'Admin'}`);
       router.push('/dashboard');
       router.refresh();
     } catch (err) {
@@ -83,14 +70,14 @@ export default function LoginPage() {
         <p className="sa-eyebrow">WELCOME BACK</p>
         <h2 className="mt-2 mb-7 text-3xl font-bold text-[#142744]">Admin sign in</h2>
 
-        <label className="mb-1 block text-xs font-bold text-[#46546a]">Admin Email</label>
+        <label className="mb-1 block text-xs font-bold text-[#46546a]">Name</label>
         <input
-          type="email"
+          type="text"
           required
-          autoComplete="email"
-          placeholder="admin@safinance.com"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          autoComplete="username"
+          placeholder="Vignesh"
+          value={identifier}
+          onChange={(e) => setIdentifier(e.target.value)}
           className="mb-4 w-full rounded-[9px] border border-[#dce1e9] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#142744]"
         />
 
