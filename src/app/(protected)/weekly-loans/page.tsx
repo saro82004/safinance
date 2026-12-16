@@ -7,7 +7,7 @@ export default async function WeeklyLoansPage() {
   const [{ data: loans }, { data: customers }] = await Promise.all([
     supabase
       .from('loans')
-      .select('*, customers(id, customer_code, full_name, mobile_number)')
+      .select('*, customers(id, customer_code, full_name, mobile_number, photo_path)')
       .eq('loan_type', 'weekly')
       .order('created_at', { ascending: false }),
     supabase.from('customers').select('*').order('full_name', { ascending: true }),

@@ -15,6 +15,7 @@ import { Card } from '@/components/ui/card';
 import { Modal } from '@/components/ui/modal';
 import { EmptyState } from '@/components/ui/states';
 import { RecordPaymentModal } from './record-payment-modal';
+import { CustomerAvatar } from '@/components/customers/customer-avatar';
 
 export function PaymentsClient({
   initialPayments,
@@ -154,10 +155,19 @@ export function PaymentsClient({
                       </span>
                     </td>
                     <td className="px-4 py-3 font-medium text-slate-900">
-                      {p.customers?.full_name ?? '—'}
-                      <span className="block text-[11px] font-normal text-slate-400">
-                        {p.customers?.customer_code}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <CustomerAvatar
+                          photoPath={p.customers?.photo_path}
+                          name={p.customers?.full_name ?? '—'}
+                          size="sm"
+                        />
+                        <div>
+                          <span>{p.customers?.full_name ?? '—'}</span>
+                          <span className="block text-[11px] font-normal text-slate-400">
+                            {p.customers?.customer_code}
+                          </span>
+                        </div>
+                      </div>
                     </td>
                     <td className="px-4 py-3">
                       <span className="font-mono text-slate-800">{p.loans?.loan_code}</span>

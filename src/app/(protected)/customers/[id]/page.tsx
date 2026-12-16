@@ -7,6 +7,7 @@ import { formatCurrency } from '@/lib/utils';
 import { Badge, statusBadgeVariant } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { CustomerDetailTabs } from '@/components/customers/customer-detail-tabs';
+import { CustomerAvatar } from '@/components/customers/customer-avatar';
 
 export default async function CustomerDetailPage({
   params,
@@ -49,6 +50,7 @@ export default async function CustomerDetailPage({
           >
             <ArrowLeft className="h-4 w-4" />
           </Link>
+          <CustomerAvatar photoPath={customer.photo_path} name={customer.full_name} size="lg" />
           <div>
             <div className="flex items-center gap-2">
               <h2 className="text-lg font-bold text-slate-900">{customer.full_name}</h2>

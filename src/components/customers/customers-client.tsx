@@ -15,6 +15,7 @@ import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/states';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { CustomerFormModal } from './customer-form-modal';
+import { CustomerAvatar } from './customer-avatar';
 
 export function CustomersClient({ initialCustomers }: { initialCustomers: Customer[] }) {
   const router = useRouter();
@@ -161,10 +162,22 @@ export function CustomersClient({ initialCustomers }: { initialCustomers: Custom
                       </Link>
                     </td>
                     <td className="px-4 py-3">
-                      <p className="font-semibold text-slate-900">{c.full_name}</p>
-                      {c.father_or_husband_name && (
-                        <p className="text-[11px] text-slate-400">S/O, W/O: {c.father_or_husband_name}</p>
-                      )}
+                      <div className="flex items-center gap-2.5">
+                        <CustomerAvatar photoPath={c.photo_path} name={c.full_name} size="sm" />
+                        <div>
+                          <Link
+                            href={`/customers/${c.id}`}
+                            className="font-semibold text-slate-900 hover:text-blue-700 hover:underline"
+                          >
+                            {c.full_name}
+                          </Link>
+                          {c.father_or_husband_name && (
+                            <p className="text-[11px] text-slate-400">
+                              S/O, W/O: {c.father_or_husband_name}
+                            </p>
+                          )}
+                        </div>
+                      </div>
                     </td>
                     <td className="px-4 py-3 font-mono text-slate-700">{c.mobile_number}</td>
                     <td className="px-4 py-3 text-slate-600">

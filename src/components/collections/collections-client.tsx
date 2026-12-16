@@ -12,10 +12,17 @@ import { Card } from '@/components/ui/card';
 import { Input, Select } from '@/components/ui/input';
 import { EmptyState } from '@/components/ui/states';
 import { RecordPaymentModal } from '@/components/payments/record-payment-modal';
+import { CustomerAvatar } from '@/components/customers/customer-avatar';
 
 export type CollectionInstallment = LoanInstallment & {
   loans: Loan;
-  customers: { id: string; customer_code: string; full_name: string; mobile_number: string };
+  customers: {
+    id: string;
+    customer_code: string;
+    full_name: string;
+    mobile_number: string;
+    photo_path?: string | null;
+  };
 };
 
 export function CollectionsClient({
@@ -116,15 +123,24 @@ export function CollectionsClient({
                   return (
                     <tr key={inst.id} className={isOverdue ? 'bg-red-50/40' : 'hover:bg-slate-50/70'}>
                       <td className="px-4 py-3">
-                        <Link
-                          href={`/customers/${inst.customer_id}`}
-                          className="font-semibold text-slate-900 hover:text-blue-700 hover:underline"
-                        >
-                          {inst.customers?.full_name}
-                        </Link>
-                        <span className="block text-[11px] text-slate-400">
-                          {inst.customers?.mobile_number}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <CustomerAvatar
+                            photoPath={inst.customers?.photo_path}
+                            name={inst.customers?.full_name ?? '—'}
+                            size="sm"
+                          />
+                          <div>
+                            <Link
+                              href={`/customers/${inst.customer_id}`}
+                              className="font-semibold text-slate-900 hover:text-blue-700 hover:underline"
+                            >
+                              {inst.customers?.full_name}
+                            </Link>
+                            <span className="block text-[11px] text-slate-400">
+                              {inst.customers?.mobile_number}
+                            </span>
+                          </div>
+                        </div>
                       </td>
                       <td className="px-4 py-3">
                         <span className="font-mono font-semibold text-slate-800">

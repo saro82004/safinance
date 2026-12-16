@@ -8,7 +8,7 @@ export default async function PaymentsPage() {
     supabase
       .from('payments')
       .select(
-        '*, customers(id, customer_code, full_name, mobile_number), loans(id, loan_code, loan_type)'
+        '*, customers(id, customer_code, full_name, mobile_number, photo_path), loans(id, loan_code, loan_type)'
       )
       .order('payment_date', { ascending: false })
       .order('created_at', { ascending: false }),

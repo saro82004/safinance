@@ -17,6 +17,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { CreateLoanModal } from './create-loan-modal';
 import { LoanDetailModal } from './loan-detail-modal';
 import { RecordPaymentModal } from '@/components/payments/record-payment-modal';
+import { CustomerAvatar } from '@/components/customers/customer-avatar';
 
 export function LoansClient({
   loanType,
@@ -148,18 +149,27 @@ export function LoansClient({
                     </td>
                     <td className="px-4 py-3">
                       {loan.customers ? (
-                        <Link
-                          href={`/customers/${loan.customer_id}`}
-                          className="font-semibold text-slate-900 hover:text-blue-700 hover:underline"
-                        >
-                          {loan.customers.full_name}
-                        </Link>
+                        <div className="flex items-center gap-2">
+                          <CustomerAvatar
+                            photoPath={loan.customers.photo_path}
+                            name={loan.customers.full_name}
+                            size="sm"
+                          />
+                          <div>
+                            <Link
+                              href={`/customers/${loan.customer_id}`}
+                              className="font-semibold text-slate-900 hover:text-blue-700 hover:underline"
+                            >
+                              {loan.customers.full_name}
+                            </Link>
+                            <span className="block text-[11px] text-slate-400">
+                              {loan.customers.customer_code} · {loan.customers.mobile_number}
+                            </span>
+                          </div>
+                        </div>
                       ) : (
                         '—'
                       )}
-                      <span className="block text-[11px] text-slate-400">
-                        {loan.customers?.customer_code} · {loan.customers?.mobile_number}
-                      </span>
                     </td>
                     <td className="px-4 py-3 tabular-nums">{formatCurrency(loan.principal_amount)}</td>
                     <td className="px-4 py-3 tabular-nums font-medium">

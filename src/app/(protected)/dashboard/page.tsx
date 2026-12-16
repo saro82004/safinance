@@ -34,6 +34,7 @@ import {
   type DistributionPoint,
   type OutstandingChartPoint,
 } from '@/components/dashboard/dashboard-charts';
+import { CustomerAvatar } from '@/components/customers/customer-avatar';
 
 export default async function DashboardPage() {
   const supabase = await createClient();
@@ -55,13 +56,13 @@ export default async function DashboardPage() {
       ),
     supabase
       .from('payments')
-      .select('id, payment_code, payment_date, payment_amount, payment_mode, status, customers(full_name), loans(loan_code, loan_type)')
+      .select('id, payment_code, payment_date, payment_amount, payment_mode, status, customers(full_name, photo_path), loans(loan_code, loan_type)')
       .eq('status', 'completed')
       .gte('payment_date', sixMonthsAgoISO)
       .order('payment_date', { ascending: false }),
     supabase
       .from('loan_installments')
-      .select('id, due_date, total_due, paid_amount, status, loans(id, loan_code, loan_type), customers(id, full_name, mobile_number)')
+      .select('id, due_date, total_due, paid_amount, status, loans(id, loan_code, loan_type), customers(id, full_name, mobile_number, photo_path)')
       .in('status', ['pending', 'partial', 'overdue'])
       .lt('due_date', todayISO)
       .order('due_date', { ascending: true })
@@ -266,10 +267,19 @@ export default async function DashboardPage() {
                       return (
                         <tr key={inst.id} className="hover:bg-slate-50/70">
                           <td className="px-4 py-3 font-medium text-slate-900">
-                            {cust?.full_name ?? '—'}
-                            <span className="block text-[11px] font-normal text-slate-400">
-                              {cust?.mobile_number}
-                            </span>
+                            <div className="flex items-center gap-2">
+                              <CustomerAvatar
+                                photoPath={(cust as { photo_path?: string | null } | null)?.photo_path}
+                                name={cust?.full_name ?? '—'}
+                                size="sm"
+                              />
+                              <div>
+                                {cust?.full_name ?? '—'}
+                                <span className="block text-[11px] font-normal text-slate-400">
+                                  {cust?.mobile_number}
+                                </span>
+                              </div>
+                            </div>
                           </td>
                           <td className="px-4 py-3">
                             <span className="font-mono text-xs text-slate-700">{loan?.loan_code}</span>
@@ -334,7 +344,14 @@ export default async function DashboardPage() {
                             </span>
                           </td>
                           <td className="px-4 py-3 font-medium text-slate-800">
-                            {cust?.full_name ?? '—'}
+                            <div className="flex items-center gap-2">
+                              <CustomerAvatar
+                                photoPath={(cust as { photo_path?: string | null } | null)?.photo_path}
+                                name={cust?.full_name ?? '—'}
+                                size="sm"
+                              />
+                              <span>{cust?.full_name ?? '—'}</span>
+                            </div>
                           </td>
                           <td className="px-4 py-3">
                             <Badge variant={statusBadgeVariant('active')}>{p.payment_mode}</Badge>

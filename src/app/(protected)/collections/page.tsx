@@ -9,7 +9,7 @@ export default async function CollectionsPage() {
   const { data } = await supabase
     .from('loan_installments')
     .select(
-      '*, loans(*), customers(id, customer_code, full_name, mobile_number)'
+      '*, loans(*), customers(id, customer_code, full_name, mobile_number, photo_path)'
     )
     .in('status', ['pending', 'partial', 'overdue'])
     .order('due_date', { ascending: true });

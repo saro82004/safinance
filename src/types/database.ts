@@ -72,7 +72,7 @@ export interface Loan {
   closed_at: string | null;
   created_at: string;
   updated_at: string;
-  customers?: Pick<Customer, 'id' | 'customer_code' | 'full_name' | 'mobile_number'>;
+  customers?: Pick<Customer, 'id' | 'customer_code' | 'full_name' | 'mobile_number' | 'photo_path'>;
 }
 
 export type InstallmentStatus = 'pending' | 'partial' | 'paid' | 'overdue';
@@ -121,7 +121,7 @@ export interface Payment {
   created_by: string | null;
   created_at: string;
   updated_at: string;
-  customers?: Pick<Customer, 'id' | 'customer_code' | 'full_name' | 'mobile_number'>;
+  customers?: Pick<Customer, 'id' | 'customer_code' | 'full_name' | 'mobile_number' | 'photo_path'>;
   loans?: Pick<Loan, 'id' | 'loan_code' | 'loan_type'>;
 }
 
