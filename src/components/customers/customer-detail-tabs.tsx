@@ -227,10 +227,10 @@ export function CustomerDetailTabs({
                 <SecureDocumentPreview path={customer.id_proof_path} label="ID Proof" className="h-32 w-full" />
               </div>
               <div>
-                <p className="mb-1.5 text-xs font-medium text-slate-600">Address Proof</p>
+                <p className="mb-1.5 text-xs font-medium text-slate-600">Customer Sign</p>
                 <SecureDocumentPreview
                   path={customer.address_proof_path}
-                  label="Address Proof"
+                  label="Customer Sign"
                   className="h-32 w-full"
                 />
               </div>

@@ -461,7 +461,7 @@ export function CustomerFormModal({
             onSelect={setIdProofFile}
           />
           <FileUploadField
-            label="Address Proof Image"
+            label="Customer Sign"
             file={addressProofFile}
             existingPath={customer?.address_proof_path}
             onSelect={setAddressProofFile}
