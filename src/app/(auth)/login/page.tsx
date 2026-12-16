@@ -70,12 +70,12 @@ export default function LoginPage() {
         <p className="sa-eyebrow">WELCOME BACK</p>
         <h2 className="mt-2 mb-7 text-3xl font-bold text-[#142744]">Admin sign in</h2>
 
-        <label className="mb-1 block text-xs font-bold text-[#46546a]">Name</label>
+        <label className="mb-1 block text-xs font-bold text-[#46546a]">Username</label>
         <input
           type="text"
           required
           autoComplete="username"
-          placeholder="Vignesh"
+          placeholder="Enter your username"
           value={identifier}
           onChange={(e) => setIdentifier(e.target.value)}
           className="mb-4 w-full rounded-[9px] border border-[#dce1e9] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#142744]"
