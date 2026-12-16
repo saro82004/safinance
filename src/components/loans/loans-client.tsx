@@ -132,6 +132,7 @@ export function LoansClient({
                   <th className="px-4 py-3 font-semibold">Loan ID</th>
                   <th className="px-4 py-3 font-semibold">Customer</th>
                   <th className="px-4 py-3 font-semibold">Principal</th>
+                  <th className="px-4 py-3 font-semibold">Doc Charge</th>
                   <th className="px-4 py-3 font-semibold">{label} EMI</th>
                   <th className="px-4 py-3 font-semibold">Duration</th>
                   <th className="px-4 py-3 font-semibold">Collected</th>
@@ -171,7 +172,12 @@ export function LoansClient({
                         '—'
                       )}
                     </td>
-                    <td className="px-4 py-3 tabular-nums">{formatCurrency(loan.principal_amount)}</td>
+                    <td className="px-4 py-3 tabular-nums font-medium text-slate-900">
+                      {formatCurrency(loan.principal_amount)}
+                    </td>
+                    <td className="px-4 py-3 tabular-nums text-amber-700">
+                      {formatCurrency(loan.document_charge ?? 0)}
+                    </td>
                     <td className="px-4 py-3 tabular-nums font-medium">
                       {formatCurrency(loan.installment_amount)}
                     </td>

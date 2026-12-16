@@ -53,6 +53,7 @@ export interface Loan {
   customer_id: string;
   loan_type: LoanType;
   principal_amount: number;
+  document_charge: number;
   interest_rate: number;
   rate_basis: RateBasis;
   interest_method: InterestMethod;
@@ -151,6 +152,7 @@ export type FinanceTransactionType =
   | 'loan_disbursement'
   | 'principal_collection'
   | 'interest_income'
+  | 'document_charge'
   | 'expense'
   | 'payment_reversal';
 

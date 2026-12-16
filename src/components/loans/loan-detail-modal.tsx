@@ -69,10 +69,16 @@ export function LoanDetailModal({
       maxWidthClass="max-w-4xl"
     >
       <div className="space-y-5">
-        <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-5">
           <div>
             <p className="text-[11px] text-slate-500">Principal</p>
             <p className="text-sm font-bold tabular-nums">{formatCurrency(loan.principal_amount)}</p>
+          </div>
+          <div>
+            <p className="text-[11px] text-slate-500">Doc Charge</p>
+            <p className="text-sm font-bold tabular-nums text-amber-700">
+              {formatCurrency(loan.document_charge ?? 0)}
+            </p>
           </div>
           <div>
             <p className="text-[11px] text-slate-500">Total Repayment</p>

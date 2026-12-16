@@ -31,8 +31,9 @@ export function CreateLoanModal({
       : toISODate(addMonths(new Date(), 1));
 
   const [customerId, setCustomerId] = React.useState('');
-  const [principalAmount, setPrincipalAmount] = React.useState<string>('50000');
-  const [interestAmount, setInterestAmount] = React.useState<string>('5000');
+  const [principalAmount, setPrincipalAmount] = React.useState<string>('10000');
+  const [documentCharge, setDocumentCharge] = React.useState<string>('400');
+  const [interestAmount, setInterestAmount] = React.useState<string>('2000');
   const [duration, setDuration] = React.useState<string>('12');
   const [startDate, setStartDate] = React.useState(today);
   const [firstInstallmentDate, setFirstInstallmentDate] = React.useState(defaultFirstDue);
@@ -42,14 +43,28 @@ export function CreateLoanModal({
   React.useEffect(() => {
     if (open) {
       setCustomerId('');
-      setPrincipalAmount('50000');
-      setInterestAmount('5000');
+      setPrincipalAmount('10000');
+      setDocumentCharge('400');
+      setInterestAmount('2000');
       setDuration('12');
       setStartDate(today);
       setFirstInstallmentDate(defaultFirstDue);
       setNotes('');
     }
   }, [open, loanType, today, defaultFirstDue]);
+
+  const handlePrincipalChange = (val: string) => {
+    setPrincipalAmount(val);
+    const num = parseFloat(val);
+    if (!Number.isNaN(num) && num >= 0) {
+      // Automatically calculate 4% document charge (₹400 per ₹10,000) and 20% interest (₹2,000 per ₹10,000)
+      setDocumentCharge(String(round2(num * 0.04)));
+      setInterestAmount(String(round2(num * 0.2)));
+    } else {
+      setDocumentCharge('0');
+      setInterestAmount('0');
+    }
+  };
 
   const calculation = React.useMemo(() => {
     return calculateManualInterestSchedule({
@@ -61,6 +76,9 @@ export function CreateLoanModal({
     });
   }, [loanType, principalAmount, interestAmount, duration, firstInstallmentDate]);
 
+  const parsedPrincipal = parseFloat(principalAmount) || 0;
+  const parsedDocCharge = parseFloat(documentCharge) || 0;
+  const netDisbursed = round2(Math.max(0, parsedPrincipal - parsedDocCharge));
   const activeCustomers = customers.filter((c) => c.status === 'active');
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -69,14 +87,14 @@ export function CreateLoanModal({
       toast.error('Please select a customer');
       return;
     }
-    const principal = parseFloat(principalAmount) || 0;
-    const totalInt = parseFloat(interestAmount) || 0;
-    if (principal <= 0 || totalInt < 0 || calculation.schedule.length === 0) {
+    if (parsedPrincipal <= 0 || parsedDocCharge < 0 || calculation.schedule.length === 0) {
       toast.error('Invalid loan calculation parameters');
       return;
     }
 
-    const equivalentFlatPercent = principal > 0 ? round2((totalInt / principal) * 100) : 0;
+    const totalInt = parseFloat(interestAmount) || 0;
+    const equivalentFlatPercent =
+      parsedPrincipal > 0 ? round2((totalInt / parsedPrincipal) * 100) : 0;
 
     setSubmitting(true);
     const supabase = createClient();
@@ -85,7 +103,8 @@ export function CreateLoanModal({
       const { error } = await supabase.rpc('create_loan_with_schedule', {
         p_customer_id: customerId,
         p_loan_type: loanType,
-        p_principal_amount: principal,
+        p_principal_amount: parsedPrincipal,
+        p_document_charge: parsedDocCharge,
         p_interest_rate: equivalentFlatPercent,
         p_rate_basis: 'flat_total',
         p_interest_method: 'flat',
@@ -126,7 +145,7 @@ export function CreateLoanModal({
       open={open}
       onClose={onClose}
       title={`Create ${loanType === 'weekly' ? 'Weekly' : 'Monthly'} Loan`}
-      description="Enter loan amount and manual interest amount, then review the installment schedule."
+      description="Auto-calculates 4% document charge (₹400 per ₹10,000) and interest for the loan term."
       maxWidthClass="max-w-4xl"
     >
       <form onSubmit={handleSubmit} className="space-y-5">
@@ -144,14 +163,26 @@ export function CreateLoanModal({
           </div>
 
           <div>
-            <Label>Loan Amount (₹) *</Label>
+            <Label>Principal Amount (₹) *</Label>
             <Input
               type="number"
               min="100"
               step="1"
               required
               value={principalAmount}
-              onChange={(e) => setPrincipalAmount(e.target.value)}
+              onChange={(e) => handlePrincipalChange(e.target.value)}
+            />
+          </div>
+
+          <div>
+            <Label>Document Charge (₹) *</Label>
+            <Input
+              type="number"
+              min="0"
+              step="0.01"
+              required
+              value={documentCharge}
+              onChange={(e) => setDocumentCharge(e.target.value)}
             />
           </div>
 
@@ -194,7 +225,7 @@ export function CreateLoanModal({
             />
           </div>
 
-          <div>
+          <div className="sm:col-span-2 lg:col-span-3">
             <Label>Notes</Label>
             <Textarea
               value={notes}
@@ -206,31 +237,43 @@ export function CreateLoanModal({
         </div>
 
         {/* Terms Summary Banner */}
-        <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-3 lg:grid-cols-6">
           <div>
-            <p className="text-[11px] font-medium text-slate-500">
-              {loanType === 'weekly' ? 'Weekly' : 'Monthly'} Installment
+            <p className="text-[11px] font-medium text-slate-500">Principal Amount</p>
+            <p className="mt-0.5 text-sm font-bold tabular-nums text-slate-900">
+              {formatCurrency(parsedPrincipal)}
             </p>
-            <p className="mt-0.5 text-base font-bold tabular-nums text-blue-700">
-              {formatCurrency(calculation.installmentAmount)}
+          </div>
+          <div>
+            <p className="text-[11px] font-medium text-slate-500">Document Charge</p>
+            <p className="mt-0.5 text-sm font-bold tabular-nums text-amber-700">
+              {formatCurrency(parsedDocCharge)}
+            </p>
+          </div>
+          <div>
+            <p className="text-[11px] font-medium text-slate-500">Net Given to Customer</p>
+            <p className="mt-0.5 text-sm font-bold tabular-nums text-[#142744]">
+              {formatCurrency(netDisbursed)}
             </p>
           </div>
           <div>
             <p className="text-[11px] font-medium text-slate-500">Total Interest</p>
-            <p className="mt-0.5 text-base font-bold tabular-nums text-slate-900">
+            <p className="mt-0.5 text-sm font-bold tabular-nums text-slate-900">
               {formatCurrency(calculation.totalInterest)}
             </p>
           </div>
           <div>
             <p className="text-[11px] font-medium text-slate-500">Total Repayment</p>
-            <p className="mt-0.5 text-base font-bold tabular-nums text-emerald-700">
+            <p className="mt-0.5 text-sm font-bold tabular-nums text-emerald-700">
               {formatCurrency(calculation.totalRepaymentAmount)}
             </p>
           </div>
           <div>
-            <p className="text-[11px] font-medium text-slate-500">Duration</p>
-            <p className="mt-0.5 text-sm font-semibold text-slate-800">
-              {duration || 0} {loanType === 'weekly' ? 'Weeks' : 'Months'}
+            <p className="text-[11px] font-medium text-slate-500">
+              {loanType === 'weekly' ? 'Weekly' : 'Monthly'} EMI
+            </p>
+            <p className="mt-0.5 text-sm font-bold tabular-nums text-blue-700">
+              {formatCurrency(calculation.installmentAmount)}
             </p>
           </div>
         </div>
