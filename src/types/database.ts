@@ -122,7 +122,12 @@ export interface Payment {
   created_at: string;
   updated_at: string;
   customers?: Pick<Customer, 'id' | 'customer_code' | 'full_name' | 'mobile_number' | 'photo_path'>;
-  loans?: Pick<Loan, 'id' | 'loan_code' | 'loan_type'>;
+  loans?: Pick<Loan, 'id' | 'loan_code' | 'loan_type'> & {
+    duration?: number;
+    outstanding_amount?: number;
+    loan_installments?: { id: string; status: InstallmentStatus }[];
+  };
+  loan_installments?: { installment_number: number } | null;
 }
 
 export interface Expense {

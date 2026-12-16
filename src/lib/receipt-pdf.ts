@@ -29,12 +29,28 @@ export function downloadPaymentReceiptPDF(payment: Payment) {
   doc.setTextColor(15, 23, 42);
   let y = 104;
 
+  const isWeekly = payment.loans?.loan_type === 'weekly';
+  const unit = isWeekly ? 'Week' : 'Month';
+  const unitPlural = isWeekly ? 'Weeks' : 'Months';
+  const totalDuration = payment.loans?.duration ?? 0;
+  const instList = payment.loans?.loan_installments ?? [];
+  const paidCount = instList.filter((i) => i.status === 'paid').length;
+  const remainingCount = Math.max(0, totalDuration - paidCount);
+  const instNum = payment.loan_installments?.installment_number;
+
   const rows: [string, string][] = [
     ['Payment ID', payment.payment_code],
     ['Customer Name', payment.customers?.full_name ?? '—'],
     ['Customer ID', payment.customers?.customer_code ?? '—'],
     ['Loan ID', payment.loans?.loan_code ?? '—'],
     ['Loan Type', (payment.loans?.loan_type ?? '—').toUpperCase()],
+    ...(totalDuration > 0
+      ? ([
+          ['Total Loan Term', `${totalDuration} ${unitPlural}`],
+          ...(instNum ? [[`Paid For`, `${unit} ${instNum} of ${totalDuration}`]] : []),
+          [`${unitPlural} Status`, `${paidCount} Paid / ${remainingCount} Remaining`],
+        ] as [string, string][])
+      : []),
     ['Payment Mode', payment.payment_mode],
     ['Transaction Ref', payment.transaction_reference || '—'],
     ['Total Paid', pdfCurrency(payment.payment_amount)],

@@ -318,6 +318,40 @@ export function PaymentsClient({
                 <span className="text-slate-500">Loan ID</span>
                 <span className="font-mono">{receiptPayment.loans?.loan_code}</span>
               </div>
+              {(() => {
+                const isWeekly = receiptPayment.loans?.loan_type === 'weekly';
+                const unit = isWeekly ? 'Week' : 'Month';
+                const unitPlural = isWeekly ? 'Weeks' : 'Months';
+                const totalDuration = receiptPayment.loans?.duration ?? 0;
+                const instList = receiptPayment.loans?.loan_installments ?? [];
+                const paidCount = instList.filter((i) => i.status === 'paid').length;
+                const remainingCount = Math.max(0, totalDuration - paidCount);
+                const instNum = receiptPayment.loan_installments?.installment_number;
+                return totalDuration > 0 ? (
+                  <>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Total Loan Term</span>
+                      <span className="font-medium">
+                        {totalDuration} {unitPlural}
+                      </span>
+                    </div>
+                    {instNum && (
+                      <div className="flex justify-between">
+                        <span className="text-slate-500">Paid For</span>
+                        <span className="font-semibold text-[#142744]">
+                          {unit} {instNum} of {totalDuration}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">{unitPlural} Status</span>
+                      <span className="font-medium text-slate-800">
+                        {paidCount} Paid · {remainingCount} Remaining
+                      </span>
+                    </div>
+                  </>
+                ) : null;
+              })()}
               <div className="flex justify-between">
                 <span className="text-slate-500">Mode</span>
                 <span>{receiptPayment.payment_mode}</span>
