@@ -52,8 +52,9 @@ export default function LoginPage() {
       toast.success(`Welcome back, ${profile.full_name}`);
       router.push('/dashboard');
       router.refresh();
-    } catch {
-      setErrorMsg('An unexpected error occurred during sign in.');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'An unexpected error occurred during sign in.';
+      setErrorMsg(msg);
       setLoading(false);
     }
   };
