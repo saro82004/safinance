@@ -3,7 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Plus, Search, Eye, CreditCard, CheckCircle2, CalendarClock, CalendarDays } from 'lucide-react';
+import { Plus, Search, Eye, CreditCard, CheckCircle2, CalendarClock, CalendarDays, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { createClient } from '@/lib/supabase/client';
 import type { Customer, Loan, LoanInstallment, LoanType } from '@/types/database';
@@ -39,6 +39,8 @@ export function LoansClient({
   } | null>(null);
   const [closeTarget, setCloseTarget] = React.useState<Loan | null>(null);
   const [closing, setClosing] = React.useState(false);
+  const [deleteTarget, setDeleteTarget] = React.useState<Loan | null>(null);
+  const [deleting, setDeleting] = React.useState(false);
 
   const filtered = React.useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -70,6 +72,24 @@ export function LoansClient({
     }
     toast.success(`Loan ${closeTarget.loan_code} marked as closed`);
     setCloseTarget(null);
+    router.refresh();
+  };
+
+  const handleDeleteLoan = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    const supabase = createClient();
+    const { error } = await supabase.rpc('delete_completed_loan', {
+      p_loan_id: deleteTarget.id,
+    });
+    setDeleting(false);
+
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    toast.success(`Loan ${deleteTarget.loan_code} deleted`);
+    setDeleteTarget(null);
     router.refresh();
   };
 
@@ -226,6 +246,16 @@ export function LoansClient({
                             <CheckCircle2 className="h-3.5 w-3.5 text-blue-600" />
                           </Button>
                         )}
+                        {(loan.status === 'completed' || loan.status === 'closed') && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            title="Delete Completed Loan"
+                            onClick={() => setDeleteTarget(loan)}
+                          >
+                            <Trash2 className="h-3.5 w-3.5 text-red-600" />
+                          </Button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -271,6 +301,17 @@ export function LoansClient({
         title={`Close Loan ${closeTarget?.loan_code}?`}
         description="All installments are paid and outstanding balance is ₹0.00. Closing this loan marks it as finalized in loan history."
         confirmLabel="Close Loan"
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleDeleteLoan}
+        loading={deleting}
+        destructive={true}
+        title={`Delete Loan ${deleteTarget?.loan_code}?`}
+        description="This permanently removes this completed loan and its installment/payment rows while preserving the finance ledger."
+        confirmLabel="Delete Loan"
       />
     </div>
   );
