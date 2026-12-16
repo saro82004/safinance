@@ -62,16 +62,11 @@ export function CustomersClient({ initialCustomers }: { initialCustomers: Custom
         if (error) throw new Error(error.message);
         toast.success(`Customer marked as ${nextStatus}`);
       } else {
-        const { error } = await supabase
-          .from('customers')
-          .delete()
-          .eq('id', confirmAction.customer.id);
+        const { error } = await supabase.rpc('delete_customer_safe', {
+          p_customer_id: confirmAction.customer.id,
+        });
         if (error) {
-          throw new Error(
-            error.message.includes('violates foreign key')
-              ? 'Cannot delete customer with existing loans. Deactivate instead.'
-              : error.message
-          );
+          throw new Error(error.message);
         }
         toast.success('Customer deleted');
       }
@@ -247,7 +242,7 @@ export function CustomersClient({ initialCustomers }: { initialCustomers: Custom
         }
         description={
           confirmAction?.type === 'delete'
-            ? 'This permanently removes the customer if they have no loans. Customers with existing loans cannot be deleted.'
+            ? 'This permanently removes the customer and any completed/closed loan records. Customers with active or unpaid loans cannot be deleted.'
             : 'Changing customer status controls whether new loans can be issued to this customer.'
         }
         confirmLabel={confirmAction?.type === 'delete' ? 'Delete' : 'Confirm'}
