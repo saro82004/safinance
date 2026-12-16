@@ -186,6 +186,11 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-6">
+      <div>
+        <p className="sa-eyebrow">AUTOMATIC TRACKING SNAPSHOT</p>
+        <h2 className="mt-1 text-2xl font-bold text-[#142744]">Good day, Administrator</h2>
+      </div>
+
       {/* KPI Cards Grid */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {kpis.map((kpi) => {

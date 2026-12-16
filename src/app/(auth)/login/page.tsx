@@ -3,11 +3,10 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Building2, Lock, Mail, Eye, EyeOff, ShieldAlert } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 import { toast } from 'sonner';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
-import { Input, Label } from '@/components/ui/input';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -35,7 +34,6 @@ export default function LoginPage() {
         return;
       }
 
-      // Verify user has an active admin profile
       const { data: profile, error: profileError } = await supabase
         .from('admin_profiles')
         .select('id, is_active, full_name')
@@ -60,89 +58,76 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-900 via-[#0f172a] to-blue-950 p-4">
-      <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-white p-8 shadow-2xl">
-        <div className="mb-6 flex flex-col items-center text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-700 text-white shadow-md">
-            <Building2 className="h-6 w-6" />
-          </div>
-          <h1 className="mt-4 text-xl font-bold tracking-tight text-slate-900">
-            SA Finance Admin Portal
+    <div className="grid min-h-screen bg-white lg:grid-cols-2">
+      {/* Left Navy Brand Panel */}
+      <div className="hidden flex-col justify-between bg-[#142744] p-14 text-white lg:flex">
+        <div className="flex items-center gap-3">
+          <div className="sa-logo">SA</div>
+          <b className="tracking-wide text-white">SA FINANCE</b>
+        </div>
+        <div>
+          <p className="sa-eyebrow">FINANCE MANAGEMENT PORTAL</p>
+          <h1 className="mt-4 text-5xl font-bold leading-tight text-white">
+            Clarity, control and confidence.
           </h1>
-          <p className="mt-1 text-xs text-slate-500">
-            Authorized Personnel Only — Weekly & Monthly Loan Management
+          <p className="mt-5 max-w-md text-slate-300">
+            Manage customer records, weekly &amp; monthly loans, and payments in one secure workspace.
           </p>
         </div>
-
-        {errorMsg && (
-          <div className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{errorMsg}</span>
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <Label htmlFor="email">Admin Email</Label>
-            <div className="relative">
-              <Mail className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-              <Input
-                id="email"
-                type="email"
-                required
-                autoComplete="email"
-                placeholder="admin@safinance.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="pl-9"
-              />
-            </div>
-          </div>
-
-          <div>
-            <div className="mb-1 flex items-center justify-between">
-              <Label htmlFor="password" className="mb-0">
-                Password
-              </Label>
-              <Link
-                href="/forgot-password"
-                className="text-xs font-medium text-blue-700 hover:underline"
-              >
-                Forgot password?
-              </Link>
-            </div>
-            <div className="relative">
-              <Lock className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-              <Input
-                id="password"
-                type={showPassword ? 'text' : 'password'}
-                required
-                autoComplete="current-password"
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="pl-9 pr-9"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((s) => !s)}
-                className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600"
-                aria-label="Toggle password visibility"
-              >
-                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
-            </div>
-          </div>
-
-          <Button type="submit" className="w-full h-10" disabled={loading}>
-            {loading ? 'Authenticating...' : 'Sign In to Admin Portal'}
-          </Button>
-        </form>
-
-        <p className="mt-6 text-center text-[11px] text-slate-400">
-          Protected by Supabase Authentication &amp; Row Level Security
-        </p>
+        <small className="text-slate-400">Administrator access only</small>
       </div>
+
+      {/* Right Sign In Form */}
+      <form onSubmit={handleSubmit} className="m-auto w-full max-w-md p-8">
+        <div className="sa-logo mb-7 lg:hidden">SA</div>
+        <p className="sa-eyebrow">WELCOME BACK</p>
+        <h2 className="mt-2 mb-7 text-3xl font-bold text-[#142744]">Admin sign in</h2>
+
+        <label className="mb-1 block text-xs font-bold text-[#46546a]">Admin Email</label>
+        <input
+          type="email"
+          required
+          autoComplete="email"
+          placeholder="admin@safinance.com"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          className="mb-4 w-full rounded-[9px] border border-[#dce1e9] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#142744]"
+        />
+
+        <div className="mb-1 flex items-center justify-between">
+          <label className="block text-xs font-bold text-[#46546a]">Password</label>
+          <Link href="/forgot-password" className="text-xs font-semibold text-[#142744] hover:underline">
+            Forgot password?
+          </Link>
+        </div>
+        <div className="relative mb-4">
+          <input
+            type={showPassword ? 'text' : 'password'}
+            required
+            autoComplete="current-password"
+            placeholder="••••••••"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="w-full rounded-[9px] border border-[#dce1e9] bg-white px-3 py-2.5 pr-10 text-sm outline-none focus:border-[#142744]"
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((s) => !s)}
+            className="absolute right-3 top-3 text-slate-400 hover:text-slate-700"
+            aria-label="Toggle password visibility"
+          >
+            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          </button>
+        </div>
+
+        {errorMsg && <p className="mb-3 rounded-lg bg-red-50 p-2.5 text-xs text-red-700">{errorMsg}</p>}
+
+        <Button type="submit" className="h-11 w-full justify-center" disabled={loading}>
+          {loading ? 'Signing in...' : 'Sign in securely'}
+        </Button>
+
+        <p className="mt-5 text-center text-xs text-slate-400">Customer login is not available.</p>
+      </form>
     </div>
   );
 }

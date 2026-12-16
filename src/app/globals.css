@@ -1,19 +1,14 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f4f6f9;
-  --foreground: #0f172a;
+  --background: #f4f6fa;
+  --foreground: #17243a;
+  --navy: #142744;
+  --navy-deep: #0c1d35;
+  --gold: #c7a45a;
+  --gold-dark: #b18b42;
   --card: #ffffff;
-  --card-foreground: #0f172a;
-  --border: #e2e8f0;
-  --muted: #f1f5f9;
-  --muted-foreground: #64748b;
-  --primary: #1e3a8a;
-  --primary-foreground: #ffffff;
-  --accent: #059669;
-  --accent-foreground: #ffffff;
-  --destructive: #dc2626;
-  --destructive-foreground: #ffffff;
+  --border: #e8ebf0;
 }
 
 @theme inline {
@@ -21,19 +16,53 @@
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-border: var(--border);
-  --color-primary: var(--primary);
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-mono);
+  --color-navy: var(--navy);
+  --color-gold: var(--gold);
 }
 
 body {
-  background-color: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  margin: 0;
+  background-color: #f4f6fa;
+  color: #17243a;
+  font-family: Inter, system-ui, -apple-system, sans-serif;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.sa-logo {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: #c7a45a;
+  color: #142744;
+  display: grid;
+  place-items: center;
+  font-weight: 900;
+  font-size: 18px;
+  letter-spacing: -0.02em;
+  flex-shrink: 0;
+}
+
+.sa-eyebrow {
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  color: #b18b42;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.sa-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 9999px;
+  display: grid;
+  place-items: center;
+  background: #e8dfca;
+  color: #142744;
+  font-weight: 700;
+  font-size: 13px;
 }
 
 @media print {
