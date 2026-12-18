@@ -6,6 +6,7 @@ import { round2 } from './utils';
 export type CollectionBucketFilter =
   | 'open'
   | 'upcoming'
+  | 'upcoming_overdue'
   | 'overdue'
   | 'pending'
   | 'paid'
@@ -74,6 +75,7 @@ export function filterCollectionInstallments(
     if (bucket === 'pending' && (isPaid || isOverdue)) return false;
     if (bucket === 'upcoming' && (isPaid || inst.due_date < todayISO || inst.due_date > plus3ISO))
       return false;
+    if (bucket === 'upcoming_overdue' && (isPaid || inst.due_date > plus3ISO)) return false;
     if (bucket === 'paid' && !isPaid) return false;
 
     if (loanTypeFilter !== 'all' && inst.loans?.loan_type !== loanTypeFilter) return false;
