@@ -344,11 +344,6 @@ export function CustomerDetailTabs({
                           <span className={fineAmt > 0 ? 'font-semibold text-red-600' : 'text-slate-400'}>
                             {formatCurrency(fineAmt)}
                           </span>
-                          {inst.fine_source !== 'none' && (
-                            <span className="ml-1 text-[10px] uppercase text-slate-400">
-                              ({inst.fine_source})
-                            </span>
-                          )}
                         </td>
                         <td className="px-4 py-3 text-right tabular-nums text-emerald-700">
                           {formatCurrency(inst.paid_amount)}
