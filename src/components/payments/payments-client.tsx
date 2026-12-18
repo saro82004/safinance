@@ -82,7 +82,7 @@ export function PaymentsClient({
         <div>
           <h2 className="text-lg font-bold text-slate-900">Payments &amp; Receipts</h2>
           <p className="text-xs text-slate-500">
-            Atomic payment ledger with printable receipts and auditable reversals
+            Automatic payment ledger with printable receipts and auditable reversals
           </p>
         </div>
         <Button onClick={() => setSelectLoanOpen(true)}>
