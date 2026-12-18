@@ -42,7 +42,8 @@ export function RecordPaymentModal({
   const suggestedAmount = React.useMemo(() => {
     if (!loan) return 0;
     if (installment) {
-      return Math.max(0, Number(installment.total_due) - Number(installment.paid_amount));
+      const dueWithFine = Number(installment.total_due) + Number(installment.fine_amount ?? 0);
+      return Math.max(0, dueWithFine - Number(installment.paid_amount));
     }
     return Math.min(Number(loan.installment_amount), Number(loan.outstanding_amount));
   }, [loan, installment]);
@@ -128,9 +129,20 @@ export function RecordPaymentModal({
     >
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         <div className="rounded-lg border border-blue-100 bg-blue-50/70 p-3 text-xs text-blue-900">
-          Partial payments and advance overpayments are automatically allocated across pending
-          installments (interest first, then principal) inside a single database transaction.
+          Payments are allocated automatically in order: <strong>Overdue Fine</strong> →{' '}
+          <strong>Interest</strong> → <strong>Principal</strong> inside a single database transaction.
         </div>
+        {installment && Number(installment.fine_amount ?? 0) > 0 && (
+          <div className="rounded-lg border border-red-200 bg-red-50/70 p-3 text-xs text-red-900 flex justify-between">
+            <span>
+              Installment: {formatCurrency(installment.total_due)} + Fine:{' '}
+              <strong>{formatCurrency(installment.fine_amount)}</strong>
+            </span>
+            <span className="font-bold">
+              Remaining: {formatCurrency(suggestedAmount)}
+            </span>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>

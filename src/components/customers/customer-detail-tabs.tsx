@@ -3,36 +3,43 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Pencil, User, CalendarClock, CalendarDays, CreditCard, AlertCircle } from 'lucide-react';
-import type { Customer, Loan, LoanInstallment, Payment } from '@/types/database';
+import { Pencil, User, CalendarClock, CalendarDays, CreditCard, AlertCircle, History } from 'lucide-react';
+import { differenceInCalendarDays, parseISO } from 'date-fns';
+import type { Customer, Loan, LoanInstallment, OverdueFine, Payment } from '@/types/database';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { Badge, statusBadgeVariant } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { SecureDocumentPreview } from './secure-document-image';
 import { CustomerFormModal } from './customer-form-modal';
+import { EditFineModal } from '@/components/loans/edit-fine-modal';
 
-type TabKey = 'profile' | 'weekly' | 'monthly' | 'payments' | 'installments';
+type TabKey = 'profile' | 'weekly' | 'monthly' | 'payments' | 'installments' | 'fines';
 
 export function CustomerDetailTabs({
   customer,
   loans,
   payments,
   installments,
+  fineHistory = [],
 }: {
   customer: Customer;
   loans: Loan[];
   payments: Payment[];
   installments: LoanInstallment[];
+  fineHistory?: OverdueFine[];
 }) {
   const router = useRouter();
   const [activeTab, setActiveTab] = React.useState<TabKey>('profile');
   const [editOpen, setEditOpen] = React.useState(false);
+  const [editFineInst, setEditFineInst] = React.useState<LoanInstallment | null>(null);
 
   const weeklyLoans = loans.filter((l) => l.loan_type === 'weekly');
   const monthlyLoans = loans.filter((l) => l.loan_type === 'monthly');
-  const todayISO = new Date().toISOString().slice(0, 10);
+  const today = new Date();
+  const todayISO = today.toISOString().slice(0, 10);
   const openInstallments = installments.filter((i) => i.status !== 'paid');
+  const loanMap = new Map(loans.map((l) => [l.id, l]));
 
   const tabs: { key: TabKey; label: string; count?: number; icon: React.ComponentType<{ className?: string }> }[] = [
     { key: 'profile', label: 'Profile & Documents', icon: User },
@@ -40,6 +47,7 @@ export function CustomerDetailTabs({
     { key: 'monthly', label: 'Monthly Loans', count: monthlyLoans.length, icon: CalendarDays },
     { key: 'payments', label: 'Payment History', count: payments.length, icon: CreditCard },
     { key: 'installments', label: 'Upcoming & Overdue', count: openInstallments.length, icon: AlertCircle },
+    { key: 'fines', label: 'Fine History', count: fineHistory.length, icon: History },
   ];
 
   const renderLoanTable = (list: Loan[]) => (
@@ -293,40 +301,74 @@ export function CustomerDetailTabs({
             <table className="w-full text-left text-xs">
               <thead className="border-b border-slate-200 bg-slate-50 text-slate-500">
                 <tr>
-                  <th className="px-4 py-3 font-semibold">Inst #</th>
+                  <th className="px-4 py-3 font-semibold">Loan / Inst #</th>
                   <th className="px-4 py-3 font-semibold">Due Date</th>
-                  <th className="px-4 py-3 font-semibold">Total Due</th>
-                  <th className="px-4 py-3 font-semibold">Paid</th>
-                  <th className="px-4 py-3 font-semibold">Remaining</th>
+                  <th className="px-4 py-3 font-semibold">Overdue Days</th>
+                  <th className="px-4 py-3 text-right font-semibold">Original Due</th>
+                  <th className="px-4 py-3 text-right font-semibold">Fine</th>
+                  <th className="px-4 py-3 text-right font-semibold">Paid</th>
+                  <th className="px-4 py-3 text-right font-semibold">Remaining</th>
                   <th className="px-4 py-3 font-semibold">Status</th>
+                  <th className="px-4 py-3 text-right font-semibold">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {openInstallments.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-slate-400">
+                    <td colSpan={9} className="px-4 py-8 text-center text-slate-400">
                       No upcoming or overdue installments.
                     </td>
                   </tr>
                 ) : (
                   openInstallments.map((inst) => {
                     const isOverdue = inst.due_date < todayISO;
-                    const remaining = Number(inst.total_due) - Number(inst.paid_amount);
+                    const overdueDays = isOverdue
+                      ? Math.max(0, differenceInCalendarDays(today, parseISO(inst.due_date)))
+                      : 0;
+                    const fineAmt = Number(inst.fine_amount ?? 0);
+                    const remaining = Number(inst.total_due) + fineAmt - Number(inst.paid_amount);
+                    const loanObj = loanMap.get(inst.loan_id);
                     return (
                       <tr key={inst.id} className={isOverdue ? 'bg-red-50/40' : ''}>
-                        <td className="px-4 py-3 font-mono font-medium">#{inst.installment_number}</td>
+                        <td className="px-4 py-3 font-mono font-medium">
+                          {loanObj?.loan_code ?? '—'} #{inst.installment_number}
+                        </td>
                         <td className={`px-4 py-3 font-medium ${isOverdue ? 'text-red-600' : 'text-slate-700'}`}>
                           {formatDate(inst.due_date)}
                         </td>
-                        <td className="px-4 py-3 tabular-nums">{formatCurrency(inst.total_due)}</td>
-                        <td className="px-4 py-3 tabular-nums text-emerald-700">
+                        <td className={`px-4 py-3 font-bold ${overdueDays > 0 ? 'text-red-600' : 'text-slate-400'}`}>
+                          {overdueDays > 0 ? `${overdueDays}d` : '0'}
+                        </td>
+                        <td className="px-4 py-3 text-right tabular-nums">{formatCurrency(inst.total_due)}</td>
+                        <td className="px-4 py-3 text-right tabular-nums">
+                          <span className={fineAmt > 0 ? 'font-semibold text-red-600' : 'text-slate-400'}>
+                            {formatCurrency(fineAmt)}
+                          </span>
+                          {inst.fine_source !== 'none' && (
+                            <span className="ml-1 text-[10px] uppercase text-slate-400">
+                              ({inst.fine_source})
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-right tabular-nums text-emerald-700">
                           {formatCurrency(inst.paid_amount)}
                         </td>
-                        <td className="px-4 py-3 tabular-nums font-semibold">{formatCurrency(remaining)}</td>
+                        <td className="px-4 py-3 text-right tabular-nums font-semibold">
+                          {formatCurrency(remaining)}
+                        </td>
                         <td className="px-4 py-3">
                           <Badge variant={isOverdue ? 'danger' : statusBadgeVariant(inst.status)} className="capitalize">
                             {isOverdue ? 'Overdue' : inst.status}
                           </Badge>
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setEditFineInst(inst)}
+                          >
+                            <Pencil className="h-3 w-3" /> Edit Fine
+                          </Button>
                         </td>
                       </tr>
                     );
@@ -338,10 +380,72 @@ export function CustomerDetailTabs({
         </Card>
       )}
 
+      {activeTab === 'fines' && (
+        <Card className="overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-slate-200 bg-slate-50 text-slate-500">
+                <tr>
+                  <th className="px-4 py-3 font-semibold">Date</th>
+                  <th className="px-4 py-3 font-semibold">Loan / Inst #</th>
+                  <th className="px-4 py-3 font-semibold">Type</th>
+                  <th className="px-4 py-3 text-right font-semibold">Previous</th>
+                  <th className="px-4 py-3 text-right font-semibold">Updated</th>
+                  <th className="px-4 py-3 text-right font-semibold">Diff</th>
+                  <th className="px-4 py-3 font-semibold">Reason</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {fineHistory.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
+                      No fine history recorded for this customer.
+                    </td>
+                  </tr>
+                ) : (
+                  fineHistory.map((fh) => (
+                    <tr key={fh.id}>
+                      <td className="px-4 py-3 text-slate-600">{formatDate(fh.created_at)}</td>
+                      <td className="px-4 py-3 font-mono font-medium">
+                        {fh.loans?.loan_code ?? '—'} #{fh.loan_installments?.installment_number ?? '—'}
+                      </td>
+                      <td className="px-4 py-3">
+                        <Badge variant={fh.fine_source === 'manual' ? 'purple' : 'warning'}>
+                          {fh.fine_source === 'manual' ? 'Manually Modified' : 'Auto-generated'}
+                        </Badge>
+                      </td>
+                      <td className="px-4 py-3 text-right tabular-nums">
+                        {formatCurrency(fh.previous_fine_amount)}
+                      </td>
+                      <td className="px-4 py-3 text-right font-semibold tabular-nums text-red-600">
+                        {formatCurrency(fh.updated_fine_amount)}
+                      </td>
+                      <td className="px-4 py-3 text-right tabular-nums">
+                        {fh.difference_amount >= 0 ? '+' : ''}
+                        {formatCurrency(fh.difference_amount)}
+                      </td>
+                      <td className="px-4 py-3 text-slate-600">{fh.reason || '—'}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+
       <CustomerFormModal
         open={editOpen}
         onClose={() => setEditOpen(false)}
         customer={customer}
+        onSuccess={() => router.refresh()}
+      />
+
+      <EditFineModal
+        open={Boolean(editFineInst)}
+        onClose={() => setEditFineInst(null)}
+        installment={editFineInst}
+        loanCode={editFineInst ? loanMap.get(editFineInst.loan_id)?.loan_code : undefined}
         onSuccess={() => router.refresh()}
       />
     </div>

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
-import type { Customer, Loan, LoanInstallment, Payment } from '@/types/database';
+import type { Customer, Loan, LoanInstallment, OverdueFine, Payment } from '@/types/database';
 import { formatCurrency } from '@/lib/utils';
 import { Badge, statusBadgeVariant } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
@@ -16,17 +16,24 @@ export default async function CustomerDetailPage({
 }) {
   const { id } = await params;
   const supabase = await createClient();
+  await supabase.rpc('sync_overdue_fines', { p_customer_id: id, p_loan_id: null });
 
   const [
     { data: customer },
     { data: loans },
     { data: payments },
     { data: installments },
+    { data: fineHistory },
   ] = await Promise.all([
     supabase.from('customers').select('*').eq('id', id).single(),
     supabase.from('loans').select('*').eq('customer_id', id).order('created_at', { ascending: false }),
     supabase.from('payments').select('*').eq('customer_id', id).order('payment_date', { ascending: false }),
     supabase.from('loan_installments').select('*').eq('customer_id', id).order('due_date', { ascending: true }),
+    supabase
+      .from('overdue_fines')
+      .select('*, loans(id, loan_code, loan_type), loan_installments(installment_number, due_date)')
+      .eq('customer_id', id)
+      .order('created_at', { ascending: false }),
   ]);
 
   if (!customer) {
@@ -115,6 +122,7 @@ export default async function CustomerDetailPage({
         loans={loanList}
         payments={(payments ?? []) as Payment[]}
         installments={(installments ?? []) as LoanInstallment[]}
+        fineHistory={(fineHistory ?? []) as OverdueFine[]}
       />
     </div>
   );

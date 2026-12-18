@@ -72,4 +72,25 @@ body {
   body {
     background: #ffffff !important;
   }
+  body.printing-receipt * {
+    visibility: hidden;
+  }
+  body.printing-receipt .print-receipt-area,
+  body.printing-receipt .print-receipt-area * {
+    visibility: visible;
+  }
+  body.printing-receipt .print-receipt-area {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 100%;
+    border: none !important;
+    box-shadow: none !important;
+  }
+  body.printing-receipt.thermal-80mm .print-receipt-area {
+    width: 80mm !important;
+    max-width: 80mm !important;
+    font-size: 10px !important;
+    padding: 4mm !important;
+  }
 }

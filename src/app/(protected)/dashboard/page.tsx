@@ -22,6 +22,7 @@ import {
   subMonths,
   format,
   parseISO,
+  differenceInCalendarDays,
 } from 'date-fns';
 import { createClient } from '@/lib/supabase/server';
 import { formatCurrency, formatDate, toISODate } from '@/lib/utils';
@@ -38,6 +39,8 @@ import { CustomerAvatar } from '@/components/customers/customer-avatar';
 
 export default async function DashboardPage() {
   const supabase = await createClient();
+  await supabase.rpc('sync_overdue_fines', { p_customer_id: null, p_loan_id: null });
+
   const today = new Date();
   const todayISO = toISODate(today);
   const sixMonthsAgoISO = toISODate(startOfMonth(subMonths(today, 5)));
@@ -52,7 +55,7 @@ export default async function DashboardPage() {
     supabase
       .from('loans')
       .select(
-        'id, loan_code, loan_type, principal_amount, total_repayment_amount, amount_collected, outstanding_amount, status'
+        'id, loan_code, loan_type, principal_amount, total_repayment_amount, amount_collected, fine_collected, total_fine, outstanding_amount, status'
       ),
     supabase
       .from('payments')
@@ -62,11 +65,10 @@ export default async function DashboardPage() {
       .order('payment_date', { ascending: false }),
     supabase
       .from('loan_installments')
-      .select('id, due_date, total_due, paid_amount, status, loans(id, loan_code, loan_type), customers(id, full_name, mobile_number, photo_path)')
+      .select('id, customer_id, due_date, principal_due, principal_paid, total_due, paid_amount, fine_amount, fine_paid, fine_source, status, loans(id, loan_code, loan_type), customers(id, customer_code, full_name, mobile_number, photo_path)')
       .in('status', ['pending', 'partial', 'overdue'])
       .lt('due_date', todayISO)
-      .order('due_date', { ascending: true })
-      .limit(8),
+      .order('due_date', { ascending: true }),
   ]);
 
   const loans = loansData ?? [];
@@ -84,7 +86,18 @@ export default async function DashboardPage() {
   const weeklyCollection = weeklyLoans.reduce((s, l) => s + Number(l.amount_collected), 0);
   const monthlyCollection = monthlyLoans.reduce((s, l) => s + Number(l.amount_collected), 0);
   const totalCollected = weeklyCollection + monthlyCollection;
+  const totalFineCollected = loans.reduce((s, l) => s + Number(l.fine_collected ?? 0), 0);
   const totalOutstanding = loans.reduce((s, l) => s + Number(l.outstanding_amount), 0);
+
+  const overdueCustomerCount = new Set(overdueList.map((i) => i.customer_id)).size;
+  const totalOverduePrincipal = overdueList.reduce(
+    (s, i) => s + Math.max(0, Number(i.principal_due ?? 0) - Number(i.principal_paid ?? 0)),
+    0
+  );
+  const totalOverdueFinePending = overdueList.reduce(
+    (s, i) => s + Math.max(0, Number(i.fine_amount ?? 0) - Number(i.fine_paid ?? 0)),
+    0
+  );
 
   const todaysCollection = payments
     .filter((p) => p.payment_date === todayISO)
@@ -226,6 +239,52 @@ export default async function DashboardPage() {
         outstandingData={outstandingData}
       />
 
+      {/* Overdue Management Summary */}
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <div>
+            <CardTitle className="flex items-center gap-2 text-red-700">
+              <AlertCircle className="h-4 w-4" /> Overdue Management
+            </CardTitle>
+            <p className="text-xs text-slate-500">
+              Automatic overdue principal, fine tracking, and customer-wise breakdown
+            </p>
+          </div>
+          <Link
+            href="/collections"
+            className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 hover:underline"
+          >
+            Manage Overdue &amp; Fines <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <div className="rounded-xl border border-red-100 bg-red-50/50 p-3.5">
+              <p className="text-[11px] font-medium text-red-700">Overdue Customers</p>
+              <p className="mt-1 text-lg font-bold text-red-900">{overdueCustomerCount}</p>
+            </div>
+            <div className="rounded-xl border border-amber-100 bg-amber-50/50 p-3.5">
+              <p className="text-[11px] font-medium text-amber-800">Overdue Principal</p>
+              <p className="mt-1 text-lg font-bold tabular-nums text-amber-900">
+                {formatCurrency(totalOverduePrincipal)}
+              </p>
+            </div>
+            <div className="rounded-xl border border-emerald-100 bg-emerald-50/50 p-3.5">
+              <p className="text-[11px] font-medium text-emerald-800">Total Fine Collected</p>
+              <p className="mt-1 text-lg font-bold tabular-nums text-emerald-900">
+                {formatCurrency(totalFineCollected)}
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+              <p className="text-[11px] font-medium text-slate-600">Pending Fines / Total Out.</p>
+              <p className="mt-1 text-sm font-bold tabular-nums text-slate-900">
+                {formatCurrency(totalOverdueFinePending)} / {formatCurrency(totalOutstanding)}
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
       {/* Bottom Tables: Overdue Installments + Recent Payments */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
@@ -249,21 +308,24 @@ export default async function DashboardPage() {
                     <th className="px-4 py-2.5 font-medium">Customer</th>
                     <th className="px-4 py-2.5 font-medium">Loan</th>
                     <th className="px-4 py-2.5 font-medium">Due Date</th>
-                    <th className="px-4 py-2.5 text-right font-medium">Balance</th>
+                    <th className="px-4 py-2.5 text-right font-medium">Fine</th>
+                    <th className="px-4 py-2.5 text-right font-medium">Total Payable</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {overdueList.length === 0 ? (
                     <tr>
-                      <td colSpan={4} className="px-4 py-8 text-center text-slate-400">
+                      <td colSpan={5} className="px-4 py-8 text-center text-slate-400">
                         No overdue installments right now.
                       </td>
                     </tr>
                   ) : (
-                    overdueList.map((inst) => {
+                    overdueList.slice(0, 8).map((inst) => {
                       const cust = Array.isArray(inst.customers) ? inst.customers[0] : inst.customers;
                       const loan = Array.isArray(inst.loans) ? inst.loans[0] : inst.loans;
-                      const bal = Number(inst.total_due) - Number(inst.paid_amount);
+                      const fineAmt = Number(inst.fine_amount ?? 0);
+                      const bal = Math.max(0, Number(inst.total_due) + fineAmt - Number(inst.paid_amount));
+                      const overdueDays = Math.max(0, differenceInCalendarDays(today, parseISO(inst.due_date)));
                       return (
                         <tr key={inst.id} className="hover:bg-slate-50/70">
                           <td className="px-4 py-3 font-medium text-slate-900">
@@ -274,7 +336,9 @@ export default async function DashboardPage() {
                                 size="sm"
                               />
                               <div>
-                                {cust?.full_name ?? '—'}
+                                <Link href={`/customers/${inst.customer_id}`} className="hover:underline">
+                                  {cust?.full_name ?? '—'}
+                                </Link>
                                 <span className="block text-[11px] font-normal text-slate-400">
                                   {cust?.mobile_number}
                                 </span>
@@ -286,6 +350,10 @@ export default async function DashboardPage() {
                           </td>
                           <td className="px-4 py-3 text-red-600 font-medium">
                             {formatDate(parseISO(inst.due_date))}
+                            <span className="block text-[10px] font-bold">{overdueDays}d overdue</span>
+                          </td>
+                          <td className="px-4 py-3 text-right font-semibold tabular-nums text-red-600">
+                            {formatCurrency(fineAmt)}
                           </td>
                           <td className="px-4 py-3 text-right font-semibold tabular-nums text-slate-900">
                             {formatCurrency(bal)}

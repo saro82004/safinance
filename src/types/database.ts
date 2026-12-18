@@ -66,6 +66,8 @@ export interface Loan {
   amount_collected: number;
   principal_collected: number;
   interest_collected: number;
+  total_fine: number;
+  fine_collected: number;
   outstanding_amount: number;
   status: LoanStatus;
   notes: string | null;
@@ -78,6 +80,8 @@ export interface Loan {
 
 export type InstallmentStatus = 'pending' | 'partial' | 'paid' | 'overdue';
 
+export type FineSource = 'none' | 'auto' | 'manual';
+
 export interface LoanInstallment {
   id: string;
   loan_id: string;
@@ -87,6 +91,10 @@ export interface LoanInstallment {
   principal_due: number;
   interest_due: number;
   total_due: number;
+  fine_amount: number;
+  fine_paid: number;
+  fine_source: FineSource;
+  fine_locked: boolean;
   principal_paid: number;
   interest_paid: number;
   paid_amount: number;
@@ -94,6 +102,28 @@ export interface LoanInstallment {
   paid_at: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface ReceiptSnapshot {
+  customer_name?: string;
+  customer_code?: string;
+  customer_phone?: string;
+  loan_code?: string;
+  loan_type?: LoanType;
+  loan_amount?: number;
+  total_duration?: number;
+  installment_number?: number | null;
+  installment_amount?: number;
+  previous_outstanding?: number;
+  overdue_principal?: number;
+  overdue_fine?: number;
+  fine_charged_total?: number;
+  fine_type?: string;
+  total_payable?: number;
+  amount_received?: number;
+  remaining_balance?: number;
+  payment_status?: string;
+  collected_by?: string;
 }
 
 export type PaymentMode = 'Cash' | 'UPI' | 'Bank Transfer';
@@ -111,6 +141,8 @@ export interface Payment {
   payment_amount: number;
   principal_component: number;
   interest_component: number;
+  fine_component: number;
+  receipt_snapshot?: ReceiptSnapshot | null;
   payment_mode: PaymentMode;
   transaction_reference: string | null;
   collected_by: string;
@@ -124,6 +156,8 @@ export interface Payment {
   updated_at: string;
   customers?: Pick<Customer, 'id' | 'customer_code' | 'full_name' | 'mobile_number' | 'photo_path'>;
   loans?: Pick<Loan, 'id' | 'loan_code' | 'loan_type'> & {
+    principal_amount?: number;
+    installment_amount?: number;
     duration?: number;
     outstanding_amount?: number;
     loan_installments?: { id: string; status: InstallmentStatus }[];
@@ -153,6 +187,7 @@ export type FinanceTransactionType =
   | 'principal_collection'
   | 'interest_income'
   | 'document_charge'
+  | 'fine_income'
   | 'expense'
   | 'payment_reversal';
 
@@ -189,4 +224,55 @@ export interface LoanDocument {
   file_size: number;
   uploaded_by: string | null;
   created_at: string;
+}
+
+export interface AuditLog {
+  id: string;
+  actor_id: string | null;
+  action: string;
+  entity_type: string;
+  entity_id: string | null;
+  metadata: Record<string, unknown>;
+  created_at: string;
+}
+
+export type FineType = 'percentage' | 'fixed';
+export type FineCalculationMethod =
+  | 'on_overdue_principal'
+  | 'on_installment_balance'
+  | 'on_loan_principal';
+export type FineFrequency = 'one_time' | 'daily';
+
+export interface FinanceSettings {
+  id: string;
+  fine_type: FineType;
+  fine_value: number;
+  calculation_method: FineCalculationMethod;
+  grace_period_days: number;
+  frequency: FineFrequency;
+  max_fine_limit: number | null;
+  effective_date: string;
+  is_active: boolean;
+  updated_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface OverdueFine {
+  id: string;
+  customer_id: string;
+  loan_id: string;
+  installment_id: string;
+  action_type: 'auto_applied' | 'manual_edit' | 'waived';
+  previous_fine_amount: number;
+  updated_fine_amount: number;
+  difference_amount: number;
+  fine_source: 'auto' | 'manual';
+  reason: string | null;
+  admin_id: string | null;
+  created_at: string;
+  customers?: Pick<Customer, 'id' | 'customer_code' | 'full_name'>;
+  loans?: Pick<Loan, 'id' | 'loan_code' | 'loan_type'>;
+  loan_installments?: Pick<LoanInstallment, 'installment_number' | 'due_date'>;
+  admin_profiles?: Pick<AdminProfile, 'full_name'>;
 }
