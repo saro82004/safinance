@@ -3,10 +3,16 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { CreditCard, Pencil, Search, Wallet } from 'lucide-react';
+import { CreditCard, FileSpreadsheet, Pencil, Search, Wallet } from 'lucide-react';
 import { differenceInCalendarDays, parseISO } from 'date-fns';
+import { toast } from 'sonner';
 import type { Loan, LoanInstallment } from '@/types/database';
 import { formatCurrency, formatDate, toISODate } from '@/lib/utils';
+import {
+  exportCollectionsToExcel,
+  filterCollectionInstallments,
+  type CollectionBucketFilter,
+} from '@/lib/collections-excel';
 import { Badge, statusBadgeVariant } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -34,10 +40,9 @@ export function CollectionsClient({
 }) {
   const router = useRouter();
   const [search, setSearch] = React.useState('');
-  const [bucket, setBucket] = React.useState<
-    'open' | 'overdue' | 'pending' | 'paid' | 'today' | 'upcoming' | 'all'
-  >('open');
+  const [bucket, setBucket] = React.useState<CollectionBucketFilter>('open');
   const [loanTypeFilter, setLoanTypeFilter] = React.useState('all');
+  const [exporting, setExporting] = React.useState(false);
   const [paymentTarget, setPaymentTarget] = React.useState<{
     loan: Loan;
     installment: LoanInstallment;
@@ -47,28 +52,51 @@ export function CollectionsClient({
   const today = new Date();
   const todayISO = toISODate(today);
 
-  const filtered = React.useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return initialInstallments.filter((inst) => {
-      const isPaid = inst.status === 'paid';
-      const isOverdue = !isPaid && inst.due_date < todayISO;
+  const filtered = React.useMemo(
+    () =>
+      filterCollectionInstallments(initialInstallments, {
+        bucket,
+        loanTypeFilter,
+        search,
+        todayISO,
+      }),
+    [initialInstallments, bucket, loanTypeFilter, search, todayISO]
+  );
 
-      if (bucket === 'open' && isPaid) return false;
-      if (bucket === 'overdue' && !isOverdue) return false;
-      if (bucket === 'pending' && (isPaid || isOverdue)) return false;
-      if (bucket === 'paid' && !isPaid) return false;
-      if (bucket === 'today' && (isPaid || inst.due_date !== todayISO)) return false;
-      if (bucket === 'upcoming' && (isPaid || inst.due_date <= todayISO)) return false;
+  const bucketLabels: Record<CollectionBucketFilter, string> = {
+    open: 'All Open (Pending + Overdue)',
+    upcoming: 'Upcoming (Next 3 Days)',
+    overdue: 'Overdue',
+    pending: 'Pending',
+    paid: 'Paid',
+    all: 'All',
+  };
 
-      if (loanTypeFilter !== 'all' && inst.loans?.loan_type !== loanTypeFilter) return false;
-      if (!q) return true;
-      return (
-        inst.customers?.full_name.toLowerCase().includes(q) ||
-        inst.customers?.mobile_number.toLowerCase().includes(q) ||
-        inst.loans?.loan_code.toLowerCase().includes(q)
-      );
-    });
-  }, [initialInstallments, bucket, loanTypeFilter, search, todayISO]);
+  const handleDownloadExcel = async () => {
+    if (filtered.length === 0) {
+      toast.error('No matching collection records to export');
+      return;
+    }
+    setExporting(true);
+    try {
+      await exportCollectionsToExcel({
+        rows: filtered,
+        todayISO,
+        bucketLabel: bucketLabels[bucket],
+        loanTypeLabel:
+          loanTypeFilter === 'all'
+            ? 'All Loan Types'
+            : loanTypeFilter === 'weekly'
+              ? 'Weekly Loans'
+              : 'Monthly Loans',
+      });
+      toast.success(`Exported ${filtered.length} record(s) to Excel`);
+    } catch {
+      toast.error('Failed to generate Excel file');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
     <div className="space-y-5">
@@ -80,7 +108,7 @@ export function CollectionsClient({
       </div>
 
       <Card className="p-4">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
             <Input
@@ -92,32 +120,30 @@ export function CollectionsClient({
           </div>
           <Select
             value={bucket}
-            onChange={(e) =>
-              setBucket(
-                e.target.value as
-                  | 'open'
-                  | 'overdue'
-                  | 'pending'
-                  | 'paid'
-                  | 'today'
-                  | 'upcoming'
-                  | 'all'
-              )
-            }
+            onChange={(e) => setBucket(e.target.value as CollectionBucketFilter)}
           >
             <option value="open">All Open (Pending + Overdue)</option>
-            <option value="overdue">Overdue Only</option>
-            <option value="pending">Pending Only</option>
-            <option value="paid">Paid Only</option>
-            <option value="today">Due Today</option>
-            <option value="upcoming">Upcoming</option>
-            <option value="all">All Installments</option>
+            <option value="upcoming">Upcoming (Next 3 Days)</option>
+            <option value="overdue">Overdue</option>
+            <option value="pending">Pending</option>
+            <option value="paid">Paid</option>
+            <option value="all">All</option>
           </Select>
           <Select value={loanTypeFilter} onChange={(e) => setLoanTypeFilter(e.target.value)}>
             <option value="all">All Loan Types</option>
             <option value="weekly">Weekly</option>
             <option value="monthly">Monthly</option>
           </Select>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleDownloadExcel}
+            disabled={exporting}
+            className="w-full"
+          >
+            <FileSpreadsheet className="h-4 w-4 text-emerald-700" />
+            {exporting ? 'Generating...' : 'Download Excel'}
+          </Button>
         </div>
       </Card>
 
