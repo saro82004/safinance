@@ -65,7 +65,7 @@ export function CollectionsClient({
 
   const bucketLabels: Record<CollectionBucketFilter, string> = {
     open: 'All Open (Pending + Overdue)',
-    upcoming: 'Upcoming (Next 3 Days)',
+    upcoming: 'Upcoming',
     upcoming_overdue: 'Upcoming (Next 3 Days) + Overdue',
     overdue: 'Overdue',
     pending: 'Pending',
@@ -125,7 +125,7 @@ export function CollectionsClient({
           >
             <option value="open">All Open (Pending + Overdue)</option>
             <option value="upcoming_overdue">Upcoming (Next 3 Days) + Overdue</option>
-            <option value="upcoming">Upcoming (Next 3 Days)</option>
+            <option value="upcoming">Upcoming</option>
             <option value="overdue">Overdue</option>
             <option value="pending">Pending</option>
             <option value="paid">Paid</option>

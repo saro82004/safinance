@@ -73,8 +73,7 @@ export function filterCollectionInstallments(
     if (bucket === 'open' && isPaid) return false;
     if (bucket === 'overdue' && !isOverdue) return false;
     if (bucket === 'pending' && (isPaid || isOverdue)) return false;
-    if (bucket === 'upcoming' && (isPaid || inst.due_date < todayISO || inst.due_date > plus3ISO))
-      return false;
+    if (bucket === 'upcoming' && (isPaid || inst.due_date < todayISO)) return false;
     if (bucket === 'upcoming_overdue' && (isPaid || inst.due_date > plus3ISO)) return false;
     if (bucket === 'paid' && !isPaid) return false;
 
