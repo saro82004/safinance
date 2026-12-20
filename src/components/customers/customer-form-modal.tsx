@@ -16,6 +16,48 @@ import { toISODate } from '@/lib/utils';
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
 const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 
+async function compressImageIfNeeded(file: File, maxDim: number): Promise<File> {
+  if (!file.type.startsWith('image/')) return file;
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+      const width = Math.max(1, Math.round(img.width * scale));
+      const height = Math.max(1, Math.round(img.height * scale));
+
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        resolve(file);
+        return;
+      }
+      ctx.drawImage(img, 0, 0, width, height);
+      canvas.toBlob(
+        (blob) => {
+          if (!blob || blob.size >= file.size) {
+            resolve(file);
+            return;
+          }
+          const baseName = file.name.replace(/\.[^.]+$/, '');
+          resolve(new File([blob], `${baseName}.jpg`, { type: 'image/jpeg' }));
+        },
+        'image/jpeg',
+        0.78
+      );
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(file);
+    };
+    img.src = objectUrl;
+  });
+}
+
 const customerSchema = z.object({
   full_name: z.string().trim().min(2, 'Full name is required'),
   father_or_husband_name: z.string().trim().optional(),
@@ -236,14 +278,22 @@ export function CustomerFormModal({
   const uploadDoc = async (
     supabase: ReturnType<typeof createClient>,
     customerId: string,
-    file: File,
+    rawFile: File,
     docType: 'customer_photo' | 'id_proof' | 'address_proof'
   ) => {
+    const file = await compressImageIfNeeded(
+      rawFile,
+      docType === 'customer_photo' ? 600 : 1200
+    );
     const ext = file.name.split('.').pop()?.toLowerCase() || 'bin';
     const path = `customers/${customerId}/${docType}_${Date.now()}.${ext}`;
     const { error } = await supabase.storage
       .from('finance-documents')
-      .upload(path, file, { upsert: true, contentType: file.type });
+      .upload(path, file, {
+        upsert: true,
+        contentType: file.type,
+        cacheControl: '31536000',
+      });
 
     if (error) throw new Error(`Failed uploading ${docType}: ${error.message}`);
 

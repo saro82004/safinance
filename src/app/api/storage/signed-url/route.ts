@@ -17,7 +17,7 @@ export async function POST(request: Request) {
     const serviceClient = createAdminServiceClient();
     const { data, error } = await serviceClient.storage
       .from('finance-documents')
-      .createSignedUrl(path, 300); // 5 minutes expiry
+      .createSignedUrl(path, 3600); // 1 hour expiry to maximize browser cache reuse
 
     if (error || !data?.signedUrl) {
       return NextResponse.json(

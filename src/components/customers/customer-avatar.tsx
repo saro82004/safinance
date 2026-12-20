@@ -3,7 +3,70 @@
 import * as React from 'react';
 import { X, ZoomIn } from 'lucide-react';
 
-const signedUrlCache = new Map<string, string>();
+const CACHE_TTL_MS = 50 * 60 * 1000; // 50 minutes (under 1-hour signed URL expiry)
+const memoryCache = new Map<string, { url: string; expiresAt: number }>();
+const inflightRequests = new Map<string, Promise<string | null>>();
+
+function getCachedUrl(path: string): string | null {
+  const now = Date.now();
+  const mem = memoryCache.get(path);
+  if (mem && mem.expiresAt > now) return mem.url;
+
+  if (typeof window !== 'undefined') {
+    try {
+      const raw = window.sessionStorage.getItem(`sa_surl:${path}`);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { url: string; expiresAt: number };
+        if (parsed.expiresAt > now) {
+          memoryCache.set(path, parsed);
+          return parsed.url;
+        }
+        window.sessionStorage.removeItem(`sa_surl:${path}`);
+      }
+    } catch {
+      // Ignore storage quota/privacy errors
+    }
+  }
+  return null;
+}
+
+function setCachedUrl(path: string, url: string) {
+  const entry = { url, expiresAt: Date.now() + CACHE_TTL_MS };
+  memoryCache.set(path, entry);
+  if (typeof window !== 'undefined') {
+    try {
+      window.sessionStorage.setItem(`sa_surl:${path}`, JSON.stringify(entry));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+}
+
+function fetchSignedUrlOnce(path: string): Promise<string | null> {
+  const existing = inflightRequests.get(path);
+  if (existing) return existing;
+
+  const req = fetch('/api/storage/signed-url', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ path }),
+  })
+    .then((res) => (res.ok ? res.json() : null))
+    .then((data) => {
+      if (data?.signedUrl) {
+        setCachedUrl(path, data.signedUrl);
+        return data.signedUrl as string;
+      }
+      return null;
+    })
+    .catch(() => null)
+    .finally(() => {
+      inflightRequests.delete(path);
+    });
+
+  inflightRequests.set(path, req);
+  return req;
+}
 
 export function CustomerAvatar({
   photoPath,
@@ -15,7 +78,7 @@ export function CustomerAvatar({
   size?: 'sm' | 'md' | 'lg';
 }) {
   const [url, setUrl] = React.useState<string | null>(() =>
-    photoPath ? signedUrlCache.get(photoPath) ?? null : null
+    photoPath ? getCachedUrl(photoPath) : null
   );
   const [lightboxOpen, setLightboxOpen] = React.useState(false);
 
@@ -24,26 +87,18 @@ export function CustomerAvatar({
       setUrl(null);
       return;
     }
-    const cached = signedUrlCache.get(photoPath);
+    const cached = getCachedUrl(photoPath);
     if (cached) {
       setUrl(cached);
       return;
     }
 
     let cancelled = false;
-    fetch('/api/storage/signed-url', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ path: photoPath }),
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!cancelled && data?.signedUrl) {
-          signedUrlCache.set(photoPath, data.signedUrl);
-          setUrl(data.signedUrl);
-        }
-      })
-      .catch(() => {});
+    fetchSignedUrlOnce(photoPath).then((signedUrl) => {
+      if (!cancelled && signedUrl) {
+        setUrl(signedUrl);
+      }
+    });
 
     return () => {
       cancelled = true;
