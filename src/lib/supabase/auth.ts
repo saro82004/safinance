@@ -1,11 +1,12 @@
+import { cache } from 'react';
 import { redirect } from 'next/navigation';
 import { createClient } from './server';
 import type { AdminProfile } from '@/types/database';
 
-export async function getAuthenticatedAdmin(): Promise<{
+export const getAuthenticatedAdmin = cache(async (): Promise<{
   userId: string;
   profile: AdminProfile;
-} | null> {
+} | null> => {
   const supabase = await createClient();
   const {
     data: { user },
@@ -28,7 +29,7 @@ export async function getAuthenticatedAdmin(): Promise<{
   }
 
   return { userId: user.id, profile: profile as AdminProfile };
-}
+});
 
 export async function requireAdmin() {
   const admin = await getAuthenticatedAdmin();
