@@ -10,7 +10,10 @@ export default async function MonthlyLoansPage() {
       .select('*, customers(id, customer_code, full_name, mobile_number, photo_path)')
       .eq('loan_type', 'monthly')
       .order('created_at', { ascending: false }),
-    supabase.from('customers').select('*').order('full_name', { ascending: true }),
+    supabase
+      .from('customers')
+      .select('id, customer_code, full_name, mobile_number, status')
+      .order('full_name', { ascending: true }),
   ]);
 
   return (

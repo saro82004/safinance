@@ -25,6 +25,7 @@ import {
   differenceInCalendarDays,
 } from 'date-fns';
 import { createClient } from '@/lib/supabase/server';
+import { syncOverdueFinesIfStale } from '@/lib/overdue-sync';
 import { formatCurrency, formatDate, toISODate } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge, statusBadgeVariant } from '@/components/ui/badge';
@@ -39,7 +40,7 @@ import { CustomerAvatar } from '@/components/customers/customer-avatar';
 
 export default async function DashboardPage() {
   const supabase = await createClient();
-  await supabase.rpc('sync_overdue_fines', { p_customer_id: null, p_loan_id: null });
+  await syncOverdueFinesIfStale(supabase);
 
   const today = new Date();
   const todayISO = toISODate(today);

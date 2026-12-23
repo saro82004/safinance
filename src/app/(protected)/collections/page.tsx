@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
+import { syncOverdueFinesIfStale } from '@/lib/overdue-sync';
 import {
   CollectionsClient,
   type CollectionInstallment,
@@ -6,12 +7,12 @@ import {
 
 export default async function CollectionsPage() {
   const supabase = await createClient();
-  await supabase.rpc('sync_overdue_fines', { p_customer_id: null, p_loan_id: null });
+  await syncOverdueFinesIfStale(supabase);
 
   const { data } = await supabase
     .from('loan_installments')
     .select(
-      '*, loans(*), customers(id, customer_code, full_name, mobile_number, photo_path)'
+      '*, loans(id, loan_code, loan_type, principal_amount, installment_amount, outstanding_amount, status, duration), customers(id, customer_code, full_name, mobile_number, photo_path)'
     )
     .order('due_date', { ascending: true });
 

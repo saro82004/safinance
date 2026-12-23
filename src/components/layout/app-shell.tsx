@@ -45,6 +45,11 @@ export function AppShell({
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [loggingOut, setLoggingOut] = React.useState(false);
+  const [navigatingTo, setNavigatingTo] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    setNavigatingTo(null);
+  }, [pathname]);
 
   const handleLogout = async () => {
     setLoggingOut(true);
@@ -94,12 +99,19 @@ export function AppShell({
         <nav className="flex-1 space-y-1 overflow-y-auto">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
-            const active = pathname === item.href || pathname.startsWith(item.href + '/');
+            const currentPath = navigatingTo ?? pathname;
+            const active = currentPath === item.href || currentPath.startsWith(item.href + '/');
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                onClick={() => setMobileOpen(false)}
+                prefetch={true}
+                onClick={() => {
+                  setMobileOpen(false);
+                  if (pathname !== item.href) {
+                    setNavigatingTo(item.href);
+                  }
+                }}
                 className={cn(
                   'flex w-full items-center gap-3 rounded-[9px] px-3 py-2.5 text-sm font-medium transition-colors',
                   active
@@ -135,6 +147,9 @@ export function AppShell({
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
+        {navigatingTo && (
+          <div className="no-print fixed top-0 left-0 right-0 z-50 h-0.5 bg-[#c7a45a] animate-pulse" />
+        )}
         <header className="no-print sticky top-0 z-30 flex items-center justify-between border-b border-[#e8ebf0] bg-white px-6 py-4">
           <div className="flex items-center gap-3">
             <button
